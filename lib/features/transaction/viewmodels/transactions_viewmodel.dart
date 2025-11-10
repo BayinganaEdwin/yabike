@@ -19,7 +19,7 @@ class TransactionsViewModel extends ChangeNotifier {
   List<Transaction> _filteredTransactions = [];
   List<Wallet> _wallets = [];
   Map<String, String> _transactionEmojis = {};
-  
+
   // Cached computed values
   double _totalIncome = 0.0;
   double _totalExpenses = 0.0;
@@ -41,7 +41,7 @@ class TransactionsViewModel extends ChangeNotifier {
   List<Transaction> get transactions => _filteredTransactions;
   List<Wallet> get wallets => _wallets;
   String get currency => _wallets.isNotEmpty ? _wallets.first.currency : 'RWF';
-  
+
   // Filter getters
   String? get selectedWalletId => _selectedWalletId;
   String? get selectedCategory => _selectedCategory;
@@ -50,12 +50,12 @@ class TransactionsViewModel extends ChangeNotifier {
   DateTime? get endDate => _endDate;
   String get searchQuery => _searchQuery;
   SortBy get sortBy => _sortBy;
-  
-  bool get hasActiveFilters => 
-      _selectedWalletId != null || 
-      _selectedCategory != null || 
-      _selectedType != null || 
-      _startDate != null || 
+
+  bool get hasActiveFilters =>
+      _selectedWalletId != null ||
+      _selectedCategory != null ||
+      _selectedType != null ||
+      _startDate != null ||
       _endDate != null ||
       _searchQuery.isNotEmpty;
 
@@ -64,7 +64,8 @@ class TransactionsViewModel extends ChangeNotifier {
   double get totalExpenses => _totalExpenses;
   double get netBalance => _totalIncome - _totalExpenses;
   List<String> get categories => _categories;
-  Map<String, List<Transaction>> get groupedTransactions => _groupedTransactions;
+  Map<String, List<Transaction>> get groupedTransactions =>
+      _groupedTransactions;
 
   Future<void> initialize() async {
     _isLoading = true;
@@ -73,10 +74,12 @@ class TransactionsViewModel extends ChangeNotifier {
     try {
       await _loadData();
       _applyFilters();
-      
+
       // Note: SMS auto-scan removed from initialization to prevent lag
       // Users can manually refresh to scan for new SMS transactions
-      debugPrint('✓ Transactions screen initialized (${_allTransactions.length} total transactions)');
+      debugPrint(
+        '✓ Transactions screen initialized (${_allTransactions.length} total transactions)',
+      );
     } catch (e) {
       debugPrint('Error initializing transactions: $e');
     } finally {
@@ -101,11 +104,11 @@ class TransactionsViewModel extends ChangeNotifier {
       // Rescan SMS messages for new transactions
       final newCount = await _smsRescanService.rescanAndImportNewTransactions();
       _newTransactionsCount = newCount;
-      
+
       // Reload all data
       await _loadData();
       _applyFilters();
-      
+
       if (newCount > 0) {
         debugPrint('Successfully imported $newCount new transactions!');
       }
@@ -161,12 +164,14 @@ class TransactionsViewModel extends ChangeNotifier {
   void _applyFilters() {
     _filteredTransactions = _allTransactions.where((transaction) {
       // Wallet filter
-      if (_selectedWalletId != null && transaction.walletId != _selectedWalletId) {
+      if (_selectedWalletId != null &&
+          transaction.walletId != _selectedWalletId) {
         return false;
       }
 
       // Category filter
-      if (_selectedCategory != null && transaction.category != _selectedCategory) {
+      if (_selectedCategory != null &&
+          transaction.category != _selectedCategory) {
         return false;
       }
 
@@ -292,8 +297,18 @@ class TransactionsViewModel extends ChangeNotifier {
 
   String _getMonthName(int month) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     return months[month - 1];
   }
@@ -309,22 +324,25 @@ class TransactionsViewModel extends ChangeNotifier {
             (incomeByCategory[transaction.category] ?? 0) + transaction.amount;
       } else {
         expensesByCategory[transaction.category] =
-            (expensesByCategory[transaction.category] ?? 0) + transaction.amount;
+            (expensesByCategory[transaction.category] ?? 0) +
+            transaction.amount;
       }
     }
 
     // Convert to percentages and sort
     final incomeStats = _convertToPercentages(incomeByCategory, _totalIncome);
-    final expenseStats = _convertToPercentages(expensesByCategory, _totalExpenses);
+    final expenseStats = _convertToPercentages(
+      expensesByCategory,
+      _totalExpenses,
+    );
 
-    return {
-      'income': incomeStats,
-      'expenses': expenseStats,
-    };
+    return {'income': incomeStats, 'expenses': expenseStats};
   }
 
   List<Map<String, dynamic>> _convertToPercentages(
-      Map<String, double> categoryTotals, double total) {
+    Map<String, double> categoryTotals,
+    double total,
+  ) {
     if (total == 0) return [];
 
     final stats = categoryTotals.entries.map((entry) {
@@ -337,7 +355,9 @@ class TransactionsViewModel extends ChangeNotifier {
     }).toList();
 
     // Sort by amount descending
-    stats.sort((a, b) => (b['amount'] as double).compareTo(a['amount'] as double));
+    stats.sort(
+      (a, b) => (b['amount'] as double).compareTo(a['amount'] as double),
+    );
 
     return stats.take(3).toList(); // Top 3 categories
   }
@@ -345,70 +365,80 @@ class TransactionsViewModel extends ChangeNotifier {
   Color _getCategoryColor(String category) {
     // Vibrant, diverse color palette for better chart visualization
     final categoryLower = category.toLowerCase();
-    
+
     // Food & Dining
-    if (categoryLower.contains('food') || categoryLower.contains('dining') || 
-        categoryLower.contains('restaurant') || categoryLower.contains('grocery')) {
+    if (categoryLower.contains('food') ||
+        categoryLower.contains('dining') ||
+        categoryLower.contains('restaurant') ||
+        categoryLower.contains('grocery')) {
       return const Color(0xFFFF6B6B); // Vibrant red-orange
     }
-    
+
     // Transportation
-    if (categoryLower.contains('transport') || categoryLower.contains('travel') || 
-        categoryLower.contains('fuel') || categoryLower.contains('car')) {
+    if (categoryLower.contains('transport') ||
+        categoryLower.contains('travel') ||
+        categoryLower.contains('fuel') ||
+        categoryLower.contains('car')) {
       return const Color(0xFF4ECDC4); // Turquoise
     }
-    
+
     // Shopping & Entertainment
-    if (categoryLower.contains('shopping') || categoryLower.contains('entertainment') || 
+    if (categoryLower.contains('shopping') ||
+        categoryLower.contains('entertainment') ||
         categoryLower.contains('leisure')) {
       return const Color(0xFFFFBE0B); // Golden yellow
     }
-    
+
     // Bills & Utilities
-    if (categoryLower.contains('bill') || categoryLower.contains('utility') || 
-        categoryLower.contains('electricity') || categoryLower.contains('water') || 
+    if (categoryLower.contains('bill') ||
+        categoryLower.contains('utility') ||
+        categoryLower.contains('electricity') ||
+        categoryLower.contains('water') ||
         categoryLower.contains('internet')) {
       return const Color(0xFF8338EC); // Vivid purple
     }
-    
+
     // Investment & Savings
-    if (categoryLower.contains('investment') || categoryLower.contains('saving') || 
+    if (categoryLower.contains('investment') ||
+        categoryLower.contains('saving') ||
         categoryLower.contains('deposit')) {
       return const Color(0xFF06D6A0); // Mint green
     }
-    
+
     // Transfer
     if (categoryLower.contains('transfer')) {
       return const Color(0xFF3A86FF); // Bright blue
     }
-    
+
     // Healthcare
-    if (categoryLower.contains('health') || categoryLower.contains('medical') || 
+    if (categoryLower.contains('health') ||
+        categoryLower.contains('medical') ||
         categoryLower.contains('pharmacy')) {
       return const Color(0xFFEF476F); // Rose pink
     }
-    
+
     // Education
-    if (categoryLower.contains('education') || categoryLower.contains('school') || 
+    if (categoryLower.contains('education') ||
+        categoryLower.contains('school') ||
         categoryLower.contains('course')) {
       return const Color(0xFF118AB2); // Deep blue
     }
-    
+
     // Payment & Others
     if (categoryLower.contains('payment')) {
       return const Color(0xFFFF9F1C); // Bright orange
     }
-    
+
     // Adjustment
     if (categoryLower.contains('adjustment')) {
       return const Color(0xFF7209B7); // Deep purple
     }
-    
+
     // Refund
     if (categoryLower.contains('refund')) {
       return const Color(0xFF06FFA5); // Neon green
     }
-    
+
     // Default fallback colors (cycling through vibrant palette)
     final defaultColors = [
       const Color(0xFFFF006E), // Hot pink
@@ -417,7 +447,7 @@ class TransactionsViewModel extends ChangeNotifier {
       const Color(0xFFCCFF00), // Lime
       const Color(0xFF9D4EDD), // Lavender
     ];
-    
+
     // Use category name hash to consistently assign color
     final hash = category.hashCode.abs();
     return defaultColors[hash % defaultColors.length];
