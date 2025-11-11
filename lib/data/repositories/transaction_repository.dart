@@ -36,12 +36,12 @@ class TransactionRepository {
     return transactions.take(limit).toList();
   }
   
-  /// Get transactions by date range
+  /// Get transactions by date range (inclusive)
   List<Transaction> getTransactionsByDateRange(DateTime start, DateTime end) {
     return getAllTransactions()
         .where((transaction) =>
-            transaction.date.isAfter(start) &&
-            transaction.date.isBefore(end))
+            (transaction.date.isAfter(start) || transaction.date.isAtSameMomentAs(start)) &&
+            (transaction.date.isBefore(end) || transaction.date.isAtSameMomentAs(end)))
         .toList();
   }
   
@@ -91,7 +91,8 @@ class TransactionRepository {
     
     if (start != null && end != null) {
       transactions = transactions.where((t) =>
-          t.date.isAfter(start) && t.date.isBefore(end)).toList();
+          (t.date.isAfter(start) || t.date.isAtSameMomentAs(start)) &&
+          (t.date.isBefore(end) || t.date.isAtSameMomentAs(end))).toList();
     }
     
     return transactions
@@ -107,7 +108,8 @@ class TransactionRepository {
     
     if (start != null && end != null) {
       transactions = transactions.where((t) =>
-          t.date.isAfter(start) && t.date.isBefore(end)).toList();
+          (t.date.isAfter(start) || t.date.isAtSameMomentAs(start)) &&
+          (t.date.isBefore(end) || t.date.isAtSameMomentAs(end))).toList();
     }
     
     return transactions

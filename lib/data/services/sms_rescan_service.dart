@@ -25,10 +25,15 @@ class SmsRescanService {
       debugPrint('🔍 Scan mode: ${forceFullScan ? "FULL SCAN" : "INCREMENTAL (new messages only)"}');
       
       // Check if we have permission
-      final status = await Permission.sms.status;
+      var status = await Permission.sms.status;
       if (!status.isGranted) {
-        debugPrint('❌ SMS permission not granted');
-        return 0;
+        debugPrint('⚠️ SMS permission not granted, requesting permission...');
+        status = await Permission.sms.request();
+        if (!status.isGranted) {
+          debugPrint('❌ SMS permission denied by user');
+          return 0;
+        }
+        debugPrint('✅ SMS permission granted');
       }
 
       // Get last scan timestamp
@@ -193,25 +198,40 @@ class SmsRescanService {
   }
 
   /// Get the appropriate wallet for a transaction based on its source
+  /// Returns null if no wallets are available
   String? _getWalletForTransaction(Transaction transaction) {
     final wallets = _walletRepository.getActiveWallets();
     
-    if (transaction.source == 'EQUITYBANK') {
-      // Find Equity Bank wallet
-      final wallet = wallets.firstWhere(
-        (w) => w.provider == 'EquityBank' || w.name.contains('Equity'),
-        orElse: () => wallets.first,
-      );
-      return wallet.id;
-    } else if (transaction.source == 'M-MONEY') {
-      // Find MTN MoMo wallet
-      final wallet = wallets.firstWhere(
-        (w) => w.provider == 'MTN' || w.name.contains('MTN') || w.name.contains('MoMo'),
-        orElse: () => wallets.first,
-      );
-      return wallet.id;
+    // Guard against empty wallets list
+    if (wallets.isEmpty) {
+      debugPrint('⚠️ No active wallets found for transaction assignment');
+      return null;
     }
     
-    return wallets.isNotEmpty ? wallets.first.id : null;
+    if (transaction.source == 'EQUITYBANK') {
+      // Find Equity Bank wallet
+      try {
+        final wallet = wallets.firstWhere(
+          (w) => w.provider == 'EquityBank' || w.name.contains('Equity'),
+          orElse: () => wallets.first,
+        );
+        return wallet.id;
+      } catch (e) {
+        return wallets.first.id;
+      }
+    } else if (transaction.source == 'M-MONEY') {
+      // Find MTN MoMo wallet
+      try {
+        final wallet = wallets.firstWhere(
+          (w) => w.provider == 'MTN' || w.name.contains('MTN') || w.name.contains('MoMo'),
+          orElse: () => wallets.first,
+        );
+        return wallet.id;
+      } catch (e) {
+        return wallets.first.id;
+      }
+    }
+    
+    return wallets.first.id;
   }
 }
