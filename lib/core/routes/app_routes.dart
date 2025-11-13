@@ -8,6 +8,9 @@ class AppRoutes {
   static const String splash = '/';
   static const String onboarding = '/onboarding';
 
+  // SMS Integration
+  static const String smsTerms = '/sms/terms';
+
   // Authentication
   static const String createPin = '/auth/create-pin';
   static const String confirmPin = '/auth/confirm-pin';
@@ -80,9 +83,7 @@ class RouteGenerator {
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
-            body: Center(
-              child: Text('No route defined for ${settings.name}'),
-            ),
+            body: Center(child: Text('No route defined for ${settings.name}')),
           ),
         );
     }
