@@ -14,10 +14,7 @@ import '../../settings/screens/settings_screen.dart';
 class MainScreen extends StatefulWidget {
   final int initialIndex;
 
-  const MainScreen({
-    super.key,
-    this.initialIndex = 0,
-  });
+  const MainScreen({super.key, this.initialIndex = 0});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -81,19 +78,19 @@ class _MainScreenState extends State<MainScreen> {
             create: (_) => HomeViewModel(),
             child: const HomeScreen(showBottomNav: false),
           ),
-          
+
           // Transactions Tab
           ChangeNotifierProvider(
             create: (_) => TransactionsViewModel(),
             child: const TransactionsScreen(showBottomNav: false),
           ),
-          
+
           // Budget Tab
           ChangeNotifierProvider(
             create: (_) => BudgetViewModel(),
             child: const BudgetListScreen(),
           ),
-          
+
           // Settings Tab
           const SettingsScreen(),
         ],
@@ -136,7 +133,7 @@ class _MainScreenState extends State<MainScreen> {
     // Adjust index for PageView (skip index 2 which is the add button)
     final pageIndex = index > 2 ? index - 1 : index;
     final isActive = _currentIndex == pageIndex;
-    
+
     return Expanded(
       child: InkWell(
         onTap: () => _onNavItemTapped(index),
@@ -184,11 +181,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ],
         ),
-        child: const Icon(
-          Icons.add,
-          color: Colors.white,
-          size: 28,
-        ),
+        child: const Icon(Icons.add, color: Colors.white, size: 28),
       ),
     );
   }
