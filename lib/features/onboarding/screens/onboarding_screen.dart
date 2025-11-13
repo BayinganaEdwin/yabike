@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:hive/hive.dart';
@@ -78,12 +79,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Save onboarding completion status
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('hasSeenOnboarding', true);
-    
+
     if (!mounted) return;
-    
+
     // Check platform - Android users go to SMS integration, iOS users to manual wallet creation
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    
+
     if (isAndroid) {
       // Android: Show SMS Terms & Conditions
       Navigator.of(context).pushReplacementNamed(AppRoutes.smsTerms);
@@ -97,9 +98,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Mark onboarding as seen
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('hasSeenOnboarding', true);
-    
+
     if (!mounted) return;
-    
+
     // Show loading dialog
     showDialog(
       context: context,
@@ -120,36 +121,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
     );
-    
+
     try {
       final backupService = BackupService();
       await backupService.initialize();
-      
+
       // Sign in to Google Drive
       final account = await backupService.signIn();
-      
+
       if (account == null) {
         // User cancelled sign in
         if (!mounted) return;
         Navigator.of(context).pop(); // Close loading dialog
         return;
       }
-      
+
       // Check if backup exists
       final hasBackup = await backupService.hasBackup();
-      
+
       if (!hasBackup) {
         // No backup found, navigate to normal flow
         if (!mounted) return;
         Navigator.of(context).pop(); // Close loading dialog
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('No backup found. Setting up new account...'),
             behavior: SnackBarBehavior.floating,
           ),
         );
-        
+
         // Continue with normal onboarding
         final isAndroid = defaultTargetPlatform == TargetPlatform.android;
         if (isAndroid) {
@@ -159,11 +160,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         }
         return;
       }
-      
+
       // Backup exists, restore it
       if (mounted) {
         Navigator.of(context).pop(); // Close checking dialog
-        
+
         // Show restoring dialog
         showDialog(
           context: context,
@@ -185,25 +186,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         );
       }
-      
+
       await backupService.restoreData();
-      
+
       if (!mounted) return;
       Navigator.of(context).pop(); // Close restoring dialog
-      
+
       // Wait a bit to ensure Hive boxes are fully initialized
       await Future.delayed(const Duration(milliseconds: 500));
-      
+
       // Request SMS permission on Android for transaction updates
       final isAndroid = defaultTargetPlatform == TargetPlatform.android;
       if (isAndroid) {
         await _requestSmsPermissionAndScan();
       }
-      
+
       // Navigate to home
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
-      
+
       // Show success message
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
@@ -216,11 +217,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           );
         }
       });
-      
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop(); // Close any open dialog
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Restore failed: $e'),
@@ -235,39 +235,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _requestSmsPermissionAndScan() async {
     try {
       debugPrint('📱 Requesting SMS permission...');
-      
+
       // Request SMS permission
       final status = await Permission.sms.request();
-      
+
       if (status.isGranted) {
         debugPrint('✅ SMS permission granted');
-        
+
         // Verify that wallets box has data
         final walletsBox = Hive.box('wallets');
         debugPrint('Wallets box contains ${walletsBox.length} wallet(s)');
-        
+
         if (walletsBox.isEmpty) {
           debugPrint('⚠️ No wallets found, skipping SMS scan');
           return;
         }
-        
+
         // Permission granted, scan for new transactions
         final smsRescanService = SmsRescanService();
         debugPrint('🔄 Starting SMS scan for new transactions...');
-        
-        final newCount = await smsRescanService.rescanAndImportNewTransactions();
-        debugPrint('📊 SMS scan complete. Result: $newCount new transaction(s)');
-        
+
+        final newCount = await smsRescanService
+            .rescanAndImportNewTransactions();
+        debugPrint(
+          '📊 SMS scan complete. Result: $newCount new transaction(s)',
+        );
+
         if (newCount > 0) {
           debugPrint('✅ Successfully imported $newCount new transaction(s)');
-          
+
           // Show notification to user
           if (mounted) {
             Future.delayed(const Duration(seconds: 1), () {
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('$newCount new transaction(s) imported from SMS'),
+                    content: Text(
+                      '$newCount new transaction(s) imported from SMS',
+                    ),
                     backgroundColor: AppColors.primary,
                     behavior: SnackBarBehavior.floating,
                   ),
@@ -310,9 +315,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Text(
                     AppStrings.skip,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -325,9 +330,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPageChanged: _onPageChanged,
                 itemCount: _pages.length,
                 itemBuilder: (context, index) {
-                  return OnboardingPage(
-                    onboardingData: _pages[index],
-                  );
+                  return OnboardingPage(onboardingData: _pages[index]);
                 },
               ),
             ),
