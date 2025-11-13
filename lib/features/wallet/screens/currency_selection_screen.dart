@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
+import '../../../core/constants/app_strings.dart';
 import '../../../data/models/currency_model.dart';
 import '../viewmodels/create_wallet_viewmodel.dart';
 import 'wallet_balance_screen.dart';
@@ -17,7 +18,7 @@ class CurrencySelectionScreen extends StatefulWidget {
 
 class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
   String _searchQuery = '';
-  
+
   List<CurrencyModel> get _filteredCurrencies {
     if (_searchQuery.isEmpty) {
       return Currencies.all;
@@ -31,7 +32,7 @@ class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
   void _selectCurrency(CurrencyModel currency) {
     final viewModel = context.read<CreateWalletViewModel>();
     viewModel.setSelectedCurrency(currency);
-    
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -46,11 +47,9 @@ class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<CreateWalletViewModel>();
-    
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Select Currency'),
-      ),
+      appBar: AppBar(title: const Text('Select Currency')),
       body: Column(
         children: [
           // Search bar
@@ -68,7 +67,7 @@ class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
               },
             ),
           ),
-          
+
           // Currency list
           Expanded(
             child: ListView.builder(
@@ -77,7 +76,7 @@ class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
                 final currency = _filteredCurrencies[index];
                 final isSelected =
                     currency.code == viewModel.selectedCurrency.code;
-                
+
                 return ListTile(
                   leading: Text(
                     currency.flag,
@@ -86,21 +85,17 @@ class _CurrencySelectionScreenState extends State<CurrencySelectionScreen> {
                   title: Text(
                     currency.name,
                     style: TextStyle(
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                     ),
                   ),
                   subtitle: Text(
                     '${currency.code} (${currency.symbol})',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                    ),
+                    style: TextStyle(color: AppColors.textSecondary),
                   ),
                   trailing: isSelected
-                      ? const Icon(
-                          Icons.check_circle,
-                          color: AppColors.primary,
-                        )
+                      ? const Icon(Icons.check_circle, color: AppColors.primary)
                       : null,
                   onTap: () => _selectCurrency(currency),
                 );
