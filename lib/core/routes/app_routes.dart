@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../features/onboarding/screens/onboarding_screen.dart';
 
 /// App route names
 class AppRoutes {
@@ -64,7 +65,7 @@ class RouteGenerator {
 
       case AppRoutes.onboarding:
         return MaterialPageRoute(
-          builder: (_) => const Placeholder(), // OnboardingScreen(),
+          builder: (_) => const OnboardingScreen(),
           settings: settings,
         );
 
