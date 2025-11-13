@@ -134,7 +134,8 @@ class AppStrings {
   static const String permissionSmsTitle = 'SMS Permission Required';
   static const String permissionSmsDescription =
       'We need access to read your transaction SMS to track your finances automatically';
-  static const String permissionBiometricTitle = 'Biometric Permission Required';
+  static const String permissionBiometricTitle =
+      'Biometric Permission Required';
   static const String permissionBiometricDescription =
       'Enable biometric authentication for quick and secure access';
 }
