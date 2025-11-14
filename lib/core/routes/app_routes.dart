@@ -1,22 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../features/splash/screens/splash_screen.dart';
-import '../../features/onboarding/screens/onboarding_screen.dart';
-import '../../features/main/screens/main_screen.dart';
-import '../../features/home/screens/home_screen.dart';
-import '../../features/home/viewmodels/home_viewmodel.dart';
-import '../../features/wallet/screens/wallet_name_screen.dart';
-import '../../features/wallet/viewmodels/create_wallet_viewmodel.dart';
-import '../../features/sms_integration/screens/sms_terms_screen.dart';
-import '../../features/sms_integration/screens/sms_loading_screen.dart';
-import '../../features/sms_integration/viewmodels/sms_integration_viewmodel.dart';
-import '../../features/transaction/screens/add_transaction_screen.dart';
-import '../../features/transaction/screens/transactions_screen.dart';
-import '../../features/transaction/screens/transaction_detail_screen.dart';
-import '../../features/transaction/viewmodels/add_transaction_viewmodel.dart';
-import '../../features/transaction/viewmodels/transactions_viewmodel.dart';
-import '../../features/transaction/viewmodels/transaction_detail_viewmodel.dart';
-import '../../data/models/transaction_model.dart';
+
 
 /// App route names
 class AppRoutes {
@@ -26,9 +9,6 @@ class AppRoutes {
   static const String splash = '/';
   static const String onboarding = '/onboarding';
 
-  // SMS Integration (Android)
-  static const String smsTerms = '/sms/terms';
-  static const String smsLoading = '/sms/loading';
 
   // Authentication
   static const String createPin = '/auth/create-pin';
@@ -189,9 +169,7 @@ class RouteGenerator {
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
-            body: Center(
-              child: Text('No route defined for ${settings.name}'),
-            ),
+            body: Center(child: Text('No route defined for ${settings.name}')),
           ),
         );
     }
