@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../features/onboarding/screens/onboarding_screen.dart';
 
 /// App route names
 class AppRoutes {
@@ -8,9 +7,6 @@ class AppRoutes {
   // Splash & Onboarding
   static const String splash = '/';
   static const String onboarding = '/onboarding';
-
-  // SMS Integration
-  static const String smsTerms = '/sms/terms';
 
   // Authentication
   static const String createPin = '/auth/create-pin';
@@ -65,7 +61,7 @@ class RouteGenerator {
 
       case AppRoutes.onboarding:
         return MaterialPageRoute(
-          builder: (_) => const OnboardingScreen(),
+          builder: (_) => const Placeholder(), // OnboardingScreen(),
           settings: settings,
         );
 
@@ -84,7 +80,9 @@ class RouteGenerator {
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
-            body: Center(child: Text('No route defined for ${settings.name}')),
+            body: Center(
+              child: Text('No route defined for ${settings.name}'),
+            ),
           ),
         );
     }
