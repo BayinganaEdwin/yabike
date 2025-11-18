@@ -1,6 +1,6 @@
 {
-    "name": "Yabike",
-    "short_name": "Yabike",
+    "name": "yabike",
+    "short_name": "yabike",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
