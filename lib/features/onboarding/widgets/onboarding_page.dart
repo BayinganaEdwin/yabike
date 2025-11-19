@@ -7,7 +7,10 @@ import '../../../data/models/onboarding_model.dart';
 class OnboardingPage extends StatelessWidget {
   final OnboardingModel onboardingData;
 
-  const OnboardingPage({super.key, required this.onboardingData});
+  const OnboardingPage({
+    super.key,
+    required this.onboardingData,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,7 @@ class OnboardingPage extends StatelessWidget {
               },
             ),
           ),
-
+          
           SizedBox(height: AppSpacing.sectionSpacing),
 
           // Title
@@ -50,6 +53,9 @@ class OnboardingPage extends StatelessWidget {
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
             textAlign: TextAlign.center,
           ),
 
@@ -62,6 +68,9 @@ class OnboardingPage extends StatelessWidget {
               color: AppColors.textSecondary,
               height: 1.5,
             ),
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
             textAlign: TextAlign.center,
           ),
 
