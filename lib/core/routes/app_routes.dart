@@ -131,10 +131,12 @@ class RouteGenerator {
       case AppRoutes.smsLoading:
         // The ViewModel MUST be passed as argument
         final viewModel = settings.arguments as SmsIntegrationViewModel?;
-        
+
         if (viewModel == null) {
           // This should never happen - log error and create fallback
-          debugPrint('⚠️ ERROR: SmsLoadingScreen requires SmsIntegrationViewModel argument!');
+          debugPrint(
+            '⚠️ ERROR: SmsLoadingScreen requires SmsIntegrationViewModel argument!',
+          );
           return MaterialPageRoute(
             builder: (_) => ChangeNotifierProvider(
               create: (_) => SmsIntegrationViewModel(),
@@ -143,7 +145,7 @@ class RouteGenerator {
             settings: settings,
           );
         }
-        
+
         // Use ListenableProvider to keep the viewModel alive without owning it
         return MaterialPageRoute(
           builder: (_) => ListenableProvider.value(
@@ -206,9 +208,7 @@ class RouteGenerator {
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
-            body: Center(
-              child: Text('No route defined for ${settings.name}'),
-            ),
+            body: Center(child: Text('No route defined for ${settings.name}')),
           ),
         );
     }
