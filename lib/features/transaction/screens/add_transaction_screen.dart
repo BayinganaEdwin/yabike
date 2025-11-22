@@ -14,11 +14,11 @@ class AddTransactionScreen extends StatefulWidget {
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
-  
+
   final _amountController = TextEditingController();
   final _transactionNameController = TextEditingController();
   final _noteController = TextEditingController();
-  
+
   String? _selectedEmoji;
 
   @override
@@ -93,7 +93,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             children: [
               // Step indicator
               _buildStepIndicator(),
-              
+
               // Page content
               Expanded(
                 child: PageView(
@@ -113,7 +113,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ],
                 ),
               ),
-              
+
               // Bottom buttons
               _buildBottomButtons(viewModel),
             ],
@@ -159,16 +159,25 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Widget _buildStepItem(int step, String label, int pageIndex, {bool isLast = false}) {
+  Widget _buildStepItem(
+    int step,
+    String label,
+    int pageIndex, {
+    bool isLast = false,
+  }) {
     final isActive = _currentPage == pageIndex;
     final isCompleted = _currentPage > pageIndex;
-    
+
     return Column(
       children: [
         Text(
           '$step.',
           style: TextStyle(
-            color: isActive ? AppColors.primary : isCompleted ? AppColors.primary : Colors.grey,
+            color: isActive
+                ? AppColors.primary
+                : isCompleted
+                ? AppColors.primary
+                : Colors.grey,
             fontSize: 12,
             fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
           ),
@@ -187,7 +196,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Widget _buildStepDivider(int pageIndex) {
     final isCompleted = _currentPage > pageIndex;
-    
+
     return Expanded(
       child: Container(
         height: 2,
@@ -216,7 +225,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               hintText: 'Choose your wallet',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -224,14 +236,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
             ),
             items: viewModel.wallets.map((wallet) {
-              return DropdownMenuItem(
-                value: wallet,
-                child: Text(wallet.name),
-              );
+              return DropdownMenuItem(value: wallet, child: Text(wallet.name));
             }).toList(),
             onChanged: (wallet) {
               if (wallet != null) {
@@ -239,17 +251,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               }
             },
           ),
-          
+
           // Step 2: Show "Choose Categories" section only after wallet is selected
           if (viewModel.selectedWallet != null) ...[
             const SizedBox(height: 24),
-            
+
             const Text(
               'Choose Categories',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 12),
-            
+
             // Income/Expense toggle
             Row(
               children: [
@@ -273,11 +285,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ],
             ),
           ],
-          
+
           // Step 3: Show selected category only after type is selected
           if (viewModel.selectedWallet != null && viewModel.type != null) ...[
             const SizedBox(height: 16),
-            
+
             if (viewModel.selectedCategory != null) ...[
               // Show selected category with edit button
               GestureDetector(
@@ -287,10 +299,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.primary,
-                      width: 2,
-                    ),
+                    border: Border.all(color: AppColors.primary, width: 2),
                   ),
                   child: Row(
                     children: [
@@ -316,18 +325,26 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: (viewModel.type == TransactionType.income 
-                                    ? AppColors.income 
-                                    : AppColors.expense).withOpacity(0.2),
+                                color:
+                                    (viewModel.type == TransactionType.income
+                                            ? AppColors.income
+                                            : AppColors.expense)
+                                        .withOpacity(0.2),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                viewModel.type == TransactionType.income ? 'Income' : 'Expense',
+                                viewModel.type == TransactionType.income
+                                    ? 'Income'
+                                    : 'Expense',
                                 style: TextStyle(
-                                  color: viewModel.type == TransactionType.income 
-                                      ? AppColors.income 
+                                  color:
+                                      viewModel.type == TransactionType.income
+                                      ? AppColors.income
                                       : AppColors.expense,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -358,15 +375,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   decoration: BoxDecoration(
                     color: Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.grey.shade300,
-                      width: 1,
-                    ),
+                    border: Border.all(color: Colors.grey.shade300, width: 1),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_circle_outline, color: Colors.grey.shade600),
+                      Icon(
+                        Icons.add_circle_outline,
+                        color: Colors.grey.shade600,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Select Category',
@@ -386,7 +403,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  void _showCategoryBottomSheet(BuildContext context, AddTransactionViewModel viewModel) {
+  void _showCategoryBottomSheet(
+    BuildContext context,
+    AddTransactionViewModel viewModel,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -412,7 +432,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            
+
             // Header
             Padding(
               padding: const EdgeInsets.all(16),
@@ -420,8 +440,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    viewModel.type == TransactionType.income 
-                        ? 'Earned Income' 
+                    viewModel.type == TransactionType.income
+                        ? 'Earned Income'
                         : 'Expense Categories',
                     style: const TextStyle(
                       fontSize: 18,
@@ -435,9 +455,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ],
               ),
             ),
-            
+
             const Divider(height: 1),
-            
+
             // Category list
             Expanded(
               child: ListView.builder(
@@ -445,8 +465,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 itemCount: viewModel.filteredCategories.length,
                 itemBuilder: (context, index) {
                   final category = viewModel.filteredCategories[index];
-                  final isSelected = viewModel.selectedCategory?.id == category.id;
-                  
+                  final isSelected =
+                      viewModel.selectedCategory?.id == category.id;
+
                   return GestureDetector(
                     onTap: () {
                       viewModel.setCategory(category);
@@ -456,10 +477,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white,
+                        color: isSelected
+                            ? AppColors.primary.withOpacity(0.1)
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                          color: isSelected
+                              ? AppColors.primary
+                              : Colors.grey.shade300,
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -499,7 +524,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   category.name,
                                   style: TextStyle(
                                     fontSize: 14,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
                                   ),
                                 ),
                                 if (category.description.isNotEmpty) ...[
@@ -536,9 +563,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Widget _buildCategoryTypeCard(String label, String emoji, TransactionType type, AddTransactionViewModel viewModel) {
+  Widget _buildCategoryTypeCard(
+    String label,
+    String emoji,
+    TransactionType type,
+    AddTransactionViewModel viewModel,
+  ) {
     final isSelected = viewModel.type == type;
-    
+
     return GestureDetector(
       onTap: () => viewModel.setType(type),
       child: Container(
@@ -581,7 +613,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),
-          
+
           Row(
             children: [
               // Emoji/Icon selector button
@@ -603,7 +635,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              
+
               // Amount input
               Expanded(
                 child: TextField(
@@ -612,7 +644,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     hintText: 'Enter new amount',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 2,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -620,23 +655,29 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 2,
+                      ),
                     ),
                   ),
                   keyboardType: TextInputType.number,
                   onChanged: (value) {
-                    final amount = double.tryParse(value.replaceAll(',', '')) ?? 0;
+                    final amount =
+                        double.tryParse(value.replaceAll(',', '')) ?? 0;
                     viewModel.setAmount(amount);
                   },
                 ),
               ),
             ],
           ),
-          
+
           const SizedBox(height: 16),
-          const Center(child: Text('Or', style: TextStyle(color: Colors.grey))),
+          const Center(
+            child: Text('Or', style: TextStyle(color: Colors.grey)),
+          ),
           const SizedBox(height: 16),
-          
+
           // Scan Receipt button
           OutlinedButton(
             onPressed: () {
@@ -661,7 +702,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 8),
           Text(
             'By scanning the receipt, our system will automatically add all the receipt\'s data to the app.',
@@ -698,7 +739,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            
+
             // Header
             Padding(
               padding: const EdgeInsets.all(16),
@@ -707,10 +748,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   const Text(
                     'Select Icon',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -719,9 +757,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ],
               ),
             ),
-            
+
             const Divider(height: 1),
-            
+
             // Icon categories
             Expanded(
               child: SingleChildScrollView(
@@ -730,39 +768,84 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildEmojiSection('Money', [
-                      '💰', '💵', '🏦', '💳', '💴', '💶', '💷', '💸'
+                      '💰',
+                      '💵',
+                      '🏦',
+                      '💳',
+                      '💴',
+                      '💶',
+                      '💷',
+                      '💸',
                     ]),
                     const SizedBox(height: 16),
-                    _buildEmojiSection('Gift', [
-                      '🎁', '🧧'
-                    ]),
+                    _buildEmojiSection('Gift', ['🎁', '🧧']),
                     const SizedBox(height: 16),
-                    _buildEmojiSection('Chart', [
-                      '📈', '📊', '📉'
-                    ]),
+                    _buildEmojiSection('Chart', ['📈', '📊', '📉']),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Food & Drink', [
-                      '🍕', '🍔', '🍟', '🌮', '🍱', '🍜', '☕', '🍺'
+                      '🍕',
+                      '🍔',
+                      '🍟',
+                      '🌮',
+                      '🍱',
+                      '🍜',
+                      '☕',
+                      '🍺',
                     ]),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Transport', [
-                      '🚗', '🚕', '🚌', '🚎', '🏍️', '🚲', '✈️', '🚂'
+                      '🚗',
+                      '🚕',
+                      '🚌',
+                      '🚎',
+                      '🏍️',
+                      '🚲',
+                      '✈️',
+                      '🚂',
                     ]),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Shopping', [
-                      '🛍️', '👕', '👔', '👗', '👠', '💄', '📱', '💻'
+                      '🛍️',
+                      '👕',
+                      '👔',
+                      '👗',
+                      '👠',
+                      '💄',
+                      '📱',
+                      '💻',
                     ]),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Health', [
-                      '💊', '🏥', '⚕️', '🩺', '💉', '🧘', '🏋️', '🧴'
+                      '💊',
+                      '🏥',
+                      '⚕️',
+                      '🩺',
+                      '💉',
+                      '🧘',
+                      '🏋️',
+                      '🧴',
                     ]),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Entertainment', [
-                      '🎬', '🎮', '🎵', '🎸', '🎨', '📚', '⚽', '🎾'
+                      '🎬',
+                      '🎮',
+                      '🎵',
+                      '🎸',
+                      '🎨',
+                      '📚',
+                      '⚽',
+                      '🎾',
                     ]),
                     const SizedBox(height: 16),
                     _buildEmojiSection('Other', [
-                      '🏠', '🔧', '💡', '📝', '🎓', '✈️', '🌍', '⭐'
+                      '🏠',
+                      '🔧',
+                      '💡',
+                      '📝',
+                      '🎓',
+                      '✈️',
+                      '🌍',
+                      '⭐',
                     ]),
                   ],
                 ),
@@ -803,18 +886,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.grey.shade50,
+                  color: isSelected
+                      ? AppColors.primary.withOpacity(0.1)
+                      : Colors.grey.shade50,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                    color: isSelected
+                        ? AppColors.primary
+                        : Colors.grey.shade300,
                     width: isSelected ? 2 : 1,
                   ),
                 ),
                 child: Center(
-                  child: Text(
-                    emoji,
-                    style: const TextStyle(fontSize: 28),
-                  ),
+                  child: Text(emoji, style: const TextStyle(fontSize: 28)),
                 ),
               ),
             );
@@ -836,7 +920,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),
-          
+
           InkWell(
             onTap: () => _showDatePicker(context, viewModel),
             child: Container(
@@ -859,15 +943,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
             ),
           ),
-          
+
           const SizedBox(height: 24),
-          
+
           const Text(
             'Time',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),
-          
+
           // Time display - clickable
           InkWell(
             onTap: () => _showTimePicker(context, viewModel),
@@ -881,14 +965,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _buildTimeSegment(
-                    viewModel.date.hour > 12 
+                    viewModel.date.hour > 12
                         ? (viewModel.date.hour - 12).toString().padLeft(2, '0')
-                        : viewModel.date.hour == 0 
-                            ? '12' 
-                            : viewModel.date.hour.toString().padLeft(2, '0'),
+                        : viewModel.date.hour == 0
+                        ? '12'
+                        : viewModel.date.hour.toString().padLeft(2, '0'),
                     'Hour',
                   ),
-                  const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  const Text(
+                    ':',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
                   _buildTimeSegment(
                     viewModel.date.minute.toString().padLeft(2, '0'),
                     'Minute',
@@ -911,10 +998,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -922,10 +1006,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   bool _isToday(DateTime date) {
     final now = DateTime.now();
-    return date.year == now.year && date.month == now.month && date.day == now.day;
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
   }
 
-  void _showDatePicker(BuildContext context, AddTransactionViewModel viewModel) {
+  void _showDatePicker(
+    BuildContext context,
+    AddTransactionViewModel viewModel,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -933,38 +1022,61 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       builder: (context) => DatePickerBottomSheet(
         initialDate: viewModel.date,
         onDateSelected: (date) {
-          viewModel.setDate(DateTime(
-            date.year,
-            date.month,
-            date.day,
-            viewModel.date.hour,
-            viewModel.date.minute,
-          ));
+          viewModel.setDate(
+            DateTime(
+              date.year,
+              date.month,
+              date.day,
+              viewModel.date.hour,
+              viewModel.date.minute,
+            ),
+          );
           Navigator.pop(context);
         },
       ),
     );
   }
 
-  void _showTimePicker(BuildContext context, AddTransactionViewModel viewModel) async {
+  void _showTimePicker(
+    BuildContext context,
+    AddTransactionViewModel viewModel,
+  ) async {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: viewModel.date.hour, minute: viewModel.date.minute),
+      initialTime: TimeOfDay(
+        hour: viewModel.date.hour,
+        minute: viewModel.date.minute,
+      ),
     );
-    
+
     if (picked != null) {
-      viewModel.setDate(DateTime(
-        viewModel.date.year,
-        viewModel.date.month,
-        viewModel.date.day,
-        picked.hour,
-        picked.minute,
-      ));
+      viewModel.setDate(
+        DateTime(
+          viewModel.date.year,
+          viewModel.date.month,
+          viewModel.date.day,
+          picked.hour,
+          picked.minute,
+        ),
+      );
     }
   }
 
   String _getMonthName(int month) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return months[month - 1];
   }
 
@@ -980,14 +1092,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),
-          
+
           TextField(
             controller: _transactionNameController,
             decoration: InputDecoration(
               hintText: 'Enter the name of your transaction',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -995,20 +1110,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
             ),
             onChanged: viewModel.setDescription,
           ),
-          
+
           const SizedBox(height: 24),
-          
+
           const Text(
             'Note (Optional)',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 8),
-          
+
           TextField(
             controller: _noteController,
             decoration: InputDecoration(
@@ -1022,7 +1140,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
             ),
             maxLines: 3,
@@ -1055,9 +1176,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: (viewModel.type == TransactionType.income 
-                            ? AppColors.income 
-                            : AppColors.expense).withOpacity(0.2),
+                        color:
+                            (viewModel.type == TransactionType.income
+                                    ? AppColors.income
+                                    : AppColors.expense)
+                                .withOpacity(0.2),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -1073,23 +1196,35 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            viewModel.description.isEmpty ? 'Transaction' : viewModel.description,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            viewModel.description.isEmpty
+                                ? 'Transaction'
+                                : viewModel.description,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
-                              color: (viewModel.type == TransactionType.income 
-                                  ? AppColors.income 
-                                  : AppColors.expense).withOpacity(0.2),
+                              color:
+                                  (viewModel.type == TransactionType.income
+                                          ? AppColors.income
+                                          : AppColors.expense)
+                                      .withOpacity(0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              viewModel.type == TransactionType.income ? 'Income' : 'Expense',
+                              viewModel.type == TransactionType.income
+                                  ? 'Income'
+                                  : 'Expense',
                               style: TextStyle(
-                                color: viewModel.type == TransactionType.income 
-                                    ? AppColors.income 
+                                color: viewModel.type == TransactionType.income
+                                    ? AppColors.income
                                     : AppColors.expense,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -1101,9 +1236,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 20),
-                
+
                 // Amount
                 const Text(
                   'Amount',
@@ -1115,30 +1250,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: viewModel.type == TransactionType.income ? AppColors.income : AppColors.expense,
+                    color: viewModel.type == TransactionType.income
+                        ? AppColors.income
+                        : AppColors.expense,
                   ),
                 ),
-                
+
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 12),
-                
+
                 // Details
-                _buildReviewRow('Categories', viewModel.selectedCategory?.name ?? 'Not selected'),
+                _buildReviewRow(
+                  'Categories',
+                  viewModel.selectedCategory?.name ?? 'Not selected',
+                ),
                 const SizedBox(height: 12),
                 _buildReviewRow('Type', 'Manual'),
                 const SizedBox(height: 12),
-                _buildReviewRow('Date', '${viewModel.date.day.toString().padLeft(2, '0')} ${_getMonthName(viewModel.date.month)} ${viewModel.date.year}'),
+                _buildReviewRow(
+                  'Date',
+                  '${viewModel.date.day.toString().padLeft(2, '0')} ${_getMonthName(viewModel.date.month)} ${viewModel.date.year}',
+                ),
                 const SizedBox(height: 12),
-                _buildReviewRow('Time', '${viewModel.date.hour.toString().padLeft(2, '0')}:${viewModel.date.minute.toString().padLeft(2, '0')} ${viewModel.date.hour >= 12 ? 'PM' : 'AM'}'),
+                _buildReviewRow(
+                  'Time',
+                  '${viewModel.date.hour.toString().padLeft(2, '0')}:${viewModel.date.minute.toString().padLeft(2, '0')} ${viewModel.date.hour >= 12 ? 'PM' : 'AM'}',
+                ),
                 const SizedBox(height: 12),
-                _buildReviewRow('Note', viewModel.note?.isEmpty ?? true ? '-' : viewModel.note!),
+                _buildReviewRow(
+                  'Note',
+                  viewModel.note?.isEmpty ?? true ? '-' : viewModel.note!,
+                ),
               ],
             ),
           ),
-          
+
           const SizedBox(height: 16),
-          
+
           // Edit button
           OutlinedButton.icon(
             onPressed: () {
@@ -1163,10 +1312,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 14, color: Colors.grey),
-        ),
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.grey)),
         Text(
           value,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
@@ -1178,7 +1324,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Widget _buildBottomButtons(AddTransactionViewModel viewModel) {
     final isLastPage = _currentPage == 4;
     final canProceed = _canProceed(viewModel);
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1238,10 +1384,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             onPressed: () => Navigator.pop(context),
             child: const Text(
               'Cancel',
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-              ),
+              style: TextStyle(color: Colors.grey, fontSize: 14),
             ),
           ),
         ],
@@ -1252,7 +1395,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _canProceed(AddTransactionViewModel viewModel) {
     switch (_currentPage) {
       case 0: // Wallet & Categories
-        return viewModel.selectedWallet != null && viewModel.selectedCategory != null;
+        return viewModel.selectedWallet != null &&
+            viewModel.selectedCategory != null;
       case 1: // Amount
         return viewModel.amount > 0;
       case 2: // Date & Time

@@ -77,7 +77,7 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(height: AppSpacing.md),
-              
+
               // Restore from Backup option
               Container(
                 padding: const EdgeInsets.all(16),
@@ -88,7 +88,11 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.cloud_download, color: AppColors.primary, size: 24),
+                    Icon(
+                      Icons.cloud_download,
+                      color: AppColors.primary,
+                      size: 24,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -96,7 +100,8 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                         children: [
                           Text(
                             'Have a backup?',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary700,
                                 ),
@@ -104,9 +109,8 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                           const SizedBox(height: 2),
                           Text(
                             'Restore your data from Google Drive',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppColors.primary600,
-                                ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.primary600),
                           ),
                         ],
                       ),
@@ -120,29 +124,29 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                   ],
                 ),
               ),
-              
+
               SizedBox(height: AppSpacing.xl),
-              
+
               // Title
               Text(
                 'Name Your Wallet',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              
+
               SizedBox(height: AppSpacing.sm),
-              
+
               // Subtitle
               Text(
                 'Give your wallet a memorable name',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
               ),
-              
+
               SizedBox(height: AppSpacing.xxl),
-              
+
               // Wallet name input
               TextField(
                 controller: _nameController,
@@ -163,9 +167,9 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                   }
                 },
               ),
-              
+
               const Spacer(),
-              
+
               // Continue button
               SizedBox(
                 width: double.infinity,
@@ -176,7 +180,7 @@ class _WalletNameScreenState extends State<WalletNameScreen> {
                   child: const Text(AppStrings.continueText),
                 ),
               ),
-              
+
               SizedBox(height: AppSpacing.md),
             ],
           ),

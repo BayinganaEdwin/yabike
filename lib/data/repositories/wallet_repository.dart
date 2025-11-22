@@ -26,11 +26,15 @@ class WalletRepository {
   }
   
   /// Get wallet by ID
+  /// Returns null if wallet not found instead of throwing an exception
   Wallet? getWalletById(String id) {
-    return _walletsBox.values.firstWhere(
-      (wallet) => wallet.id == id,
-      orElse: () => throw Exception('Wallet not found'),
-    );
+    try {
+      final walletData = _walletsBox.get(id);
+      if (walletData == null) return null;
+      return Wallet.fromJson(Map<String, dynamic>.from(walletData as Map));
+    } catch (e) {
+      return null;
+    }
   }
   
   /// Add a new wallet
