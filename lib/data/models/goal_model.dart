@@ -85,6 +85,7 @@ class Goal {
     DateTime? targetDate,
     DateTime? createdAt,
     String? description,
+    String? maindescription,
   }) {
     return Goal(
       id: id ?? this.id,
@@ -96,5 +97,4 @@ class Goal {
       createdAt: createdAt ?? this.createdAt,
       description: description ?? this.description,
     );
-  }
-}
+  }}
