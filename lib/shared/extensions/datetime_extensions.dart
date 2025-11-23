@@ -1,3 +1,5 @@
+/// Extension methods for DateTime to provide commonly used date/time operations
+/// for the YaBike app, especially for financial transaction timestamps
 extension DateTimeExtensions on DateTime {
   /// Check if date is today
   bool get isToday {
@@ -13,11 +15,33 @@ extension DateTimeExtensions on DateTime {
         day == yesterday.day;
   }
 
+  /// Check if date is this week
+  bool get isThisWeek {
+    final now = DateTime.now();
+    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+    final endOfWeek = startOfWeek.add(const Duration(days: 6));
+    return isAfter(startOfWeek.subtract(const Duration(days: 1))) && 
+           isBefore(endOfWeek.add(const Duration(days: 1)));
+  }
+
   /// Get date label
   String get dateLabel {
     if (isToday) return 'Today';
     if (isYesterday) return 'Yesterday';
     return '$day/$month/$year';
+  }
+
+  /// Get formatted date for transaction lists (e.g., "Nov 23", "Yesterday", "Today")
+  String get transactionDateLabel {
+    if (isToday) return 'Today';
+    if (isYesterday) return 'Yesterday';
+    if (isThisWeek) {
+      const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return weekdays[weekday - 1];
+    }
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[month - 1]} $day';
   }
 
   /// Get relative time
