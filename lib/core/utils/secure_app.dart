@@ -18,7 +18,7 @@ class SecureApp extends StatefulWidget {
 class _SecureAppState extends State<SecureApp> with WidgetsBindingObserver {
   final SecurityService _securityService = SecurityService();
   bool _isLocked = false;
-  bool _shouldShowUnlock = false;
+  final bool _shouldShowUnlock = false;
 
   @override
   void initState() {
@@ -39,24 +39,32 @@ class _SecureAppState extends State<SecureApp> with WidgetsBindingObserver {
     
     // Lock app when it goes to background
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      if (_securityService.isSecurityEnabled()) {
-        setState(() {
-          _isLocked = true;
-        });
-      }
+      _checkAndLock();
     }
     
     // Show unlock screen when app resumes
     if (state == AppLifecycleState.resumed) {
-      if (_isLocked && _securityService.isSecurityEnabled()) {
-        _showUnlockScreen();
-      }
+      _checkAndShowUnlock();
     }
   }
 
-  void _checkSecurity() {
+  Future<void> _checkAndLock() async {
+    if (await _securityService.isSecurityEnabled() && !_securityService.isSecurityPaused) {
+      setState(() {
+        _isLocked = true;
+      });
+    }
+  }
+
+  Future<void> _checkAndShowUnlock() async {
+    if (_isLocked && await _securityService.isSecurityEnabled()) {
+      _showUnlockScreen();
+    }
+  }
+
+  void _checkSecurity() async {
     // Check if security is enabled on first load
-    if (_securityService.isSecurityEnabled()) {
+    if (await _securityService.isSecurityEnabled()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _shouldShowUnlock) {
           _showUnlockScreen();

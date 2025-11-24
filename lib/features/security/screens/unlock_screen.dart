@@ -16,6 +16,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
   int _attemptCount = 0;
   final int _maxAttempts = 5;
   bool _canUseBiometric = false;
+  bool _biometricTriggered = false;
 
   @override
   void initState() {
@@ -24,16 +25,19 @@ class _UnlockScreenState extends State<UnlockScreen> {
   }
 
   Future<void> _checkBiometric() async {
-    if (_securityService.isBiometricEnabled()) {
+    if (await _securityService.isBiometricEnabled()) {
       final available = await _securityService.isBiometricAvailable();
       setState(() {
         _canUseBiometric = available;
       });
       
-      // Auto-trigger biometric on first load
-      if (available) {
+      // Auto-trigger biometric on first load only once
+      if (available && !_biometricTriggered) {
+        _biometricTriggered = true;
         Future.delayed(const Duration(milliseconds: 500), () {
-          _authenticateWithBiometric();
+          if (mounted) {
+            _authenticateWithBiometric();
+          }
         });
       }
     }
@@ -96,8 +100,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async => false, // Prevent back button
+    return PopScope(
+      canPop: false, // Prevent back button
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
@@ -131,7 +135,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       width: 60,
                       height: 60,
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
