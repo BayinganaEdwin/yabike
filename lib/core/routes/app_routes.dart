@@ -16,6 +16,12 @@ import '../../data/models/transaction_model.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../features/settings/screens/categories_screen.dart';
 import '../../features/settings/screens/backup_screen.dart';
+import '../../features/settings/screens/notification_settings_screen.dart';
+import '../../features/notifications/screens/notification_inbox_screen.dart';
+import '../../features/security/screens/security_settings_screen.dart';
+import '../../features/security/screens/setup_pin_screen.dart';
+import '../../features/security/screens/change_pin_screen.dart';
+import '../../features/security/screens/unlock_screen.dart';
 
 /// App route names
 class AppRoutes {
@@ -65,8 +71,11 @@ class AppRoutes {
   static const String backup = '/settings/backup';
   static const String profile = '/settings/profile';
   static const String security = '/settings/security';
+  static const String setupPin = '/security/setup-pin';
+  static const String changePin = '/security/change-pin';
   static const String appearance = '/settings/appearance';
   static const String notifications = '/settings/notifications';
+  static const String notificationInbox = '/notifications/inbox';
   static const String dataManagement = '/settings/data-management';
 }
 
@@ -131,12 +140,10 @@ class RouteGenerator {
       case AppRoutes.smsLoading:
         // The ViewModel MUST be passed as argument
         final viewModel = settings.arguments as SmsIntegrationViewModel?;
-
+        
         if (viewModel == null) {
           // This should never happen - log error and create fallback
-          debugPrint(
-            '⚠️ ERROR: SmsLoadingScreen requires SmsIntegrationViewModel argument!',
-          );
+          debugPrint('⚠️ ERROR: SmsLoadingScreen requires SmsIntegrationViewModel argument!');
           return MaterialPageRoute(
             builder: (_) => ChangeNotifierProvider(
               create: (_) => SmsIntegrationViewModel(),
@@ -145,7 +152,7 @@ class RouteGenerator {
             settings: settings,
           );
         }
-
+        
         // Use ListenableProvider to keep the viewModel alive without owning it
         return MaterialPageRoute(
           builder: (_) => ListenableProvider.value(
@@ -156,10 +163,11 @@ class RouteGenerator {
         );
 
       case AppRoutes.addTransaction:
+        final transaction = settings.arguments as Transaction?;
         return MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider(
             create: (_) => AddTransactionViewModel(),
-            child: const AddTransactionScreen(),
+            child: AddTransactionScreen(transaction: transaction),
           ),
           settings: settings,
         );
@@ -205,10 +213,48 @@ class RouteGenerator {
           settings: settings,
         );
 
+      case AppRoutes.notifications:
+        return MaterialPageRoute(
+          builder: (_) => const NotificationSettingsScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.notificationInbox:
+        return MaterialPageRoute(
+          builder: (_) => const NotificationInboxScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.security:
+        return MaterialPageRoute(
+          builder: (_) => const SecuritySettingsScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.setupPin:
+        return MaterialPageRoute(
+          builder: (_) => const SetupPinScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.changePin:
+        return MaterialPageRoute(
+          builder: (_) => const ChangePinScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.unlock:
+        return MaterialPageRoute(
+          builder: (_) => const UnlockScreen(),
+          settings: settings,
+        );
+
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
-            body: Center(child: Text('No route defined for ${settings.name}')),
+            body: Center(
+              child: Text('No route defined for ${settings.name}'),
+            ),
           ),
         );
     }
