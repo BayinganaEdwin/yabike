@@ -27,7 +27,7 @@ class TransactionDetailViewModel extends ChangeNotifier {
       // Extract note from raw message or description
       _note = _extractNote(transaction);
     } catch (e) {
-      debugPrint('Error initializing transaction detail: $e');
+      // Error during initialization - continue silently
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -68,9 +68,7 @@ class TransactionDetailViewModel extends ChangeNotifier {
       // Delete transaction using repository
       await _transactionRepository.deleteTransaction(_transaction!.id);
       return true;
-    } catch (e) {
-      debugPrint('Error deleting transaction: $e');
-      return false;
+    } catch (e) {return false;
     }
   }
 }

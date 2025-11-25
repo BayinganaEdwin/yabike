@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Transaction data model
 class Transaction {
@@ -42,9 +43,22 @@ class Transaction {
 
   // From JSON
   factory Transaction.fromJson(Map<String, dynamic> json) {
+    // Handle date field - can be String (ISO8601), Timestamp (Firestore), or DateTime
+    DateTime parseDate(dynamic dateValue) {
+      if (dateValue is Timestamp) {
+        return dateValue.toDate();
+      } else if (dateValue is DateTime) {
+        return dateValue;
+      } else if (dateValue is String) {
+        return DateTime.parse(dateValue);
+      } else {
+        throw FormatException('Invalid date format: $dateValue');
+      }
+    }
+
     return Transaction(
       id: json['id'] as String,
-      date: DateTime.parse(json['date'] as String),
+      date: parseDate(json['date']),
       source: json['source'] as String,
       rawMessage: json['rawMessage'] as String,
       type: json['type'] as String,

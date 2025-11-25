@@ -97,28 +97,8 @@ class SmsIntegrationViewModel extends ChangeNotifier {
       _processedMessages = 0;
       notifyListeners();
 
-      debugPrint('====== SMS SCAN RESULTS ======');
-      debugPrint('Total SMS messages scanned: ${messages.length}');
-      debugPrint('Bank messages found: ${bankMessages.length}');
-
-      // Log details of each bank message
-      for (int i = 0; i < bankMessages.length && i < 10; i++) {
-        final msg = bankMessages[i];
-        debugPrint('\n--- Message ${i + 1} ---');
-        debugPrint('From: ${msg.address}');
-        debugPrint('Date: ${msg.date}');
-        debugPrint('Body: ${msg.body}');
-      }
-      if (bankMessages.length > 10) {
-        debugPrint('\n... and ${bankMessages.length - 10} more messages');
-      }
-      debugPrint('==============================\n');
-
       if (bankMessages.isEmpty) {
         _setState(SmsIntegrationState.completed);
-        debugPrint(
-          'No bank messages found - SMS import completed with 0 transactions',
-        );
         return;
       }
 
@@ -126,22 +106,15 @@ class SmsIntegrationViewModel extends ChangeNotifier {
       _setState(SmsIntegrationState.parsing);
       await _parseSmsMessages(bankMessages);
 
-      // Create wallets and save to Hive
+      // Create wallets and save to Firestore
       _setState(SmsIntegrationState.creatingWallets);
       await _createWalletsFromTransactions();
-
-      debugPrint('⚡ SMS Import completed - ${_createdWallets.length} wallets, ${_importedTransactions.length} transactions');
       _setState(SmsIntegrationState.completed);
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Only set error state if we haven't already completed
       if (_state != SmsIntegrationState.completed && !_isDisposed) {
-        debugPrint('❌❌❌ CRITICAL ERROR IN SMS IMPORT ❌❌❌');
-        debugPrint('Error: $e');
-        debugPrint('Stack trace: $stackTrace');
         _setState(SmsIntegrationState.error);
         _errorMessage = 'Failed to scan SMS messages: $e';
-      } else {
-        debugPrint('⚠️ Error occurred after completion/disposal - ignoring: $e');
       }
     }
   }
@@ -149,9 +122,6 @@ class SmsIntegrationViewModel extends ChangeNotifier {
   /// Parse SMS messages into transactions
   Future<void> _parseSmsMessages(List<SmsMessage> messages) async {
     final parsedTransactions = <Transaction>[];
-
-    debugPrint('\n====== PARSING SMS MESSAGES ======');
-
     for (final message in messages) {
       try {
         final address = message.address ?? '';
@@ -163,33 +133,21 @@ class SmsIntegrationViewModel extends ChangeNotifier {
 
         if (transaction != null) {
           parsedTransactions.add(transaction);
-         
-        } 
+        }
 
         _processedMessages++;
         notifyListeners();
       } catch (e) {
         // Skip failed parsing
-        debugPrint('❌ Exception while parsing: $e');
       }
     }
 
     _importedTransactions = parsedTransactions;
-    debugPrint('\n====== PARSING COMPLETE ======');
-    debugPrint('Total transactions parsed: ${parsedTransactions.length}');
-    debugPrint(
-      'Equity Bank: ${parsedTransactions.where((t) => t.source == 'EQUITYBANK').length}',
-    );
-    debugPrint(
-      'MTN MoMo: ${parsedTransactions.where((t) => t.source == 'M-MONEY').length}',
-    );
-    debugPrint('==============================\n');
   }
 
   /// Create wallets from imported transactions
   Future<void> _createWalletsFromTransactions() async {
     try {
-      debugPrint('\n====== CREATING WALLETS ======');
       final wallets = <Wallet>[];
 
       // Group transactions by source
@@ -199,12 +157,9 @@ class SmsIntegrationViewModel extends ChangeNotifier {
       final momoTransactions = _importedTransactions
           .where((t) => t.source == 'M-MONEY')
           .toList();
-      
-      debugPrint('Equity transactions: ${equityTransactions.length}');
-      debugPrint('MoMo transactions: ${momoTransactions.length}');
 
-    // Create Equity Bank wallet if there are transactions
-    if (equityTransactions.isNotEmpty) {
+      // Create Equity Bank wallet if there are transactions
+      if (equityTransactions.isNotEmpty) {
       // Calculate balance from transactions (sum of credits - debits)
       double balance = 0.0;
       for (final transaction in equityTransactions) {
@@ -235,7 +190,7 @@ class SmsIntegrationViewModel extends ChangeNotifier {
 
       wallets.add(equityWallet);
 
-      // Save wallet to Hive
+      // Save wallet to Firestore
       await _walletRepository.addWallet(equityWallet);
     }
 
@@ -283,25 +238,17 @@ class SmsIntegrationViewModel extends ChangeNotifier {
 
       wallets.add(momoWallet);
 
-      // Save wallet to Hive
+      // Save wallet to Firestore
       await _walletRepository.addWallet(momoWallet);
     }
 
     _createdWallets = wallets;
 
-    // Save all transactions to Hive
-    if (_importedTransactions.isNotEmpty) {
-      await _transactionRepository.addTransactions(_importedTransactions);
-      debugPrint(
-        'Successfully saved ${_importedTransactions.length} transactions to Hive',
-      );
-    }
-    
-    debugPrint('✅ Wallet creation completed successfully');
-    debugPrint('==============================\n');
-    } catch (e, stackTrace) {
-      debugPrint('❌ ERROR in _createWalletsFromTransactions: $e');
-      debugPrint('Stack trace: $stackTrace');
+      // Save all transactions to Firestore
+      if (_importedTransactions.isNotEmpty) {
+        await _transactionRepository.addTransactions(_importedTransactions);
+      }
+    } catch (e) {
       rethrow;
     }
   }
@@ -368,21 +315,17 @@ class SmsIntegrationViewModel extends ChangeNotifier {
 
   void _setState(SmsIntegrationState newState) {
     if (_isDisposed) {
-      debugPrint('⚠️ Attempted to setState after disposal - state: $newState');
       // Still update the internal state even if disposed, but don't notify
       _state = newState;
       return;
     }
-    debugPrint('SMS Integration ViewModel - State changing: $_state -> $newState');
     _state = newState;
     notifyListeners();
-    debugPrint('SMS Integration ViewModel - notifyListeners() called for state: $newState');
   }
 
   @override
   void dispose() {
     _isDisposed = true;
-    debugPrint('SMS Integration ViewModel - Disposing');
     super.dispose();
   }
 

@@ -28,13 +28,9 @@ class _SmsTermsScreenState extends State<SmsTermsScreen> {
   void _onStateChanged() {
     final viewModel = context.read<SmsIntegrationViewModel>();
     
-    if (viewModel.state == SmsIntegrationState.completed) {
-      debugPrint('✅ SMS import completed - navigating to home');
-      viewModel.removeListener(_onStateChanged);
+    if (viewModel.state == SmsIntegrationState.completed) {viewModel.removeListener(_onStateChanged);
       Navigator.pushReplacementNamed(context, AppRoutes.home);
-    } else if (viewModel.state == SmsIntegrationState.error) {
-      debugPrint('❌ SMS import error: ${viewModel.errorMessage}');
-      // Don't navigate, just show error in the UI
+    } else if (viewModel.state == SmsIntegrationState.error) {// Don't navigate, just show error in the UI
     }
   }
 
