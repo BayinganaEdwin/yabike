@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/config/supabase_config.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'app.dart';
 import 'data/services/backup_service.dart';
@@ -15,6 +17,7 @@ void main() async {
   // Hive.registerAdapter(WalletAdapter());
   // Hive.registerAdapter(TransactionAdapter());
   // Hive.registerAdapter(BudgetAdapter());
+  // Hive.registerAdapter(BackupDataAdapter());
 
   // Open Hive boxes (using dynamic for now, will add type adapters later)
   await Hive.openBox('wallets');
@@ -36,7 +39,7 @@ void _checkAndPerformAutomaticBackup() async {
   try {
     final BackupService backupService = BackupService();
     await backupService.initialize();
-    
+
     // Only attempt backup if user is signed in and backup is due
     if (backupService.isSignedIn && backupService.isBackupDue()) {
       debugPrint('Automatic backup is due, performing backup...');
@@ -62,7 +65,7 @@ void _scanForNewTransactions() async {
     final smsRescanService = SmsRescanService();
     debugPrint('🔄 Scanning for new transactions on app startup...');
     final newCount = await smsRescanService.rescanAndImportNewTransactions();
-    
+
     if (newCount > 0) {
       debugPrint('✅ Auto-imported $newCount new transaction(s) on app startup');
     } else {
