@@ -7,6 +7,7 @@ class BudgetBottomNavigation extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback onNext;
   final String? finishButtonText;
+  final bool isLoading;
 
   const BudgetBottomNavigation({
     super.key,
@@ -15,6 +16,7 @@ class BudgetBottomNavigation extends StatelessWidget {
     this.onBack,
     required this.onNext,
     this.finishButtonText,
+    this.isLoading = false,
   });
 
   @override
@@ -28,7 +30,7 @@ class BudgetBottomNavigation extends StatelessWidget {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -5),
           ),
@@ -61,7 +63,7 @@ class BudgetBottomNavigation extends StatelessWidget {
             Expanded(
               flex: currentStep > 0 ? 1 : 1,
               child: ElevatedButton(
-                onPressed: onNext,
+                onPressed: isLoading ? null : onNext,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -70,24 +72,34 @@ class BudgetBottomNavigation extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   elevation: 0,
+                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      isLastStep ? (finishButtonText ?? 'Create Budget') : 'Continue',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                child: isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            isLastStep ? (finishButtonText ?? 'Create Budget') : 'Continue',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            isLastStep ? Icons.check : Icons.arrow_forward,
+                            size: 20,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      isLastStep ? Icons.check : Icons.arrow_forward,
-                      size: 20,
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
