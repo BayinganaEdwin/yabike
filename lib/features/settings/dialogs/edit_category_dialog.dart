@@ -115,11 +115,15 @@ class _EditCategoryDialogState extends State<EditCategoryDialog> {
                   child: RadioListTile<CategoryType>(
                     title: const Text('Expense'),
                     value: CategoryType.expense,
+                    // ignore: deprecated_member_use
                     groupValue: _selectedType,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedType = value!;
-                      });
+                    // ignore: deprecated_member_use
+                    onChanged: (CategoryType? value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedType = value;
+                        });
+                      }
                     },
                   ),
                 ),
@@ -127,11 +131,15 @@ class _EditCategoryDialogState extends State<EditCategoryDialog> {
                   child: RadioListTile<CategoryType>(
                     title: const Text('Income'),
                     value: CategoryType.income,
+                    // ignore: deprecated_member_use
                     groupValue: _selectedType,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedType = value!;
-                      });
+                    // ignore: deprecated_member_use
+                    onChanged: (CategoryType? value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedType = value;
+                        });
+                      }
                     },
                   ),
                 ),
@@ -156,7 +164,7 @@ class _EditCategoryDialogState extends State<EditCategoryDialog> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: isSelected ? _selectedColor.withOpacity(0.2) : Colors.grey.shade200,
+                      color: isSelected ? _selectedColor.withValues(alpha: 0.2) : Colors.grey.shade200,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: isSelected ? _selectedColor : Colors.grey.shade300,
