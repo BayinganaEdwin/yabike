@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Budget data model
 class Budget {
@@ -49,6 +50,19 @@ class Budget {
 
   // From JSON
   factory Budget.fromJson(Map<String, dynamic> json) {
+    // Handle date fields - can be String (ISO8601), Timestamp (Firestore), or DateTime
+    DateTime parseDate(dynamic dateValue) {
+      if (dateValue is Timestamp) {
+        return dateValue.toDate();
+      } else if (dateValue is DateTime) {
+        return dateValue;
+      } else if (dateValue is String) {
+        return DateTime.parse(dateValue);
+      } else {
+        throw FormatException('Invalid date format: $dateValue');
+      }
+    }
+
     return Budget(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -56,12 +70,12 @@ class Budget {
       amount: (json['amount'] as num).toDouble(),
       spent: (json['spent'] as num?)?.toDouble() ?? 0.0,
       period: json['period'] as String,
-      startDate: DateTime.parse(json['startDate'] as String),
-      endDate: DateTime.parse(json['endDate'] as String),
+      startDate: parseDate(json['startDate']),
+      endDate: parseDate(json['endDate']),
       isActive: json['isActive'] as bool? ?? true,
       walletId: json['walletId'] as String?,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      createdAt: parseDate(json['createdAt']),
+      updatedAt: parseDate(json['updatedAt']),
     );
   }
 

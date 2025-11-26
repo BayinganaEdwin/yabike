@@ -176,7 +176,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: isSelected ? _selectedColor.withOpacity(0.15) : Colors.white,
+                          color: isSelected ? _selectedColor.withValues(alpha: 0.15) : Colors.white,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected ? _selectedColor : Colors.grey.shade300,
@@ -232,7 +232,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                           ),
                           boxShadow: isSelected ? [
                             BoxShadow(
-                              color: color.withOpacity(0.4),
+                              color: color.withValues(alpha: 0.4),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -309,7 +309,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : AppColors.backgroundSecondary,
+          color: isSelected ? color.withValues(alpha: 0.1) : AppColors.backgroundSecondary,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? color : Colors.grey.shade300,

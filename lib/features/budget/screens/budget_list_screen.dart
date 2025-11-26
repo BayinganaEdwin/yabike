@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../data/models/budget_model.dart';
 import '../viewmodels/budget_viewmodel.dart';
 import 'create_budget_screen.dart';
 import 'budget_detail_screen.dart';
@@ -189,7 +190,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                 child: Text(
                   '??',
                   style: theme.textTheme.displaySmall?.copyWith(
-                    color: AppColors.primary.withOpacity(0.6),
+                    color: AppColors.primary.withValues(alpha: 0.6),
                   ),
                 ),
               ),
@@ -242,7 +243,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
     );
   }
 
-  Widget _buildBudgetCard(budget) {
+  Widget _buildBudgetCard(Budget budget) {
     final theme = Theme.of(context);
     
     Color getStatusColor() {
@@ -284,7 +285,10 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
             ),
           ),
         );
-        if (result == true && mounted) {
+
+        if (!mounted) return;
+
+        if (result == true) {
           budgetViewModel.initialize();
         }
       },
@@ -301,7 +305,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -318,7 +322,7 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: getStatusColor().withOpacity(0.15),
+                    color: getStatusColor().withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -521,18 +525,20 @@ class _BudgetListScreenState extends State<BudgetListScreen> {
   }
 
   Future<void> _createNewBudget(BuildContext context) async {
-    final existingViewModel = context.read<BudgetViewModel>();
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ChangeNotifierProvider.value(
-          value: existingViewModel,
-          child: const CreateBudgetStepperScreen(),
+      final existingViewModel = context.read<BudgetViewModel>();
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ChangeNotifierProvider.value(
+            value: existingViewModel,
+            child: const CreateBudgetStepperScreen(),
+          ),
         ),
-      ),
-    );
+      );
+
+     // Combine the result check with the mounted check for the safest usage of context
     if (result == true && mounted) {
-      context.read<BudgetViewModel>().initialize();
+      existingViewModel.initialize(); // <--- Use the variable defined before the await
     }
-  }
+    }
 }

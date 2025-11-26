@@ -1,23 +1,63 @@
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'app.dart';
+import 'data/services/backup_service.dart';
+import 'data/services/sms_rescan_service.dart';
+import 'data/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Hive
-  await Hive.initFlutter();
+  // Initialize Firebase
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    // This is when Firebase initialization failed 
+    // The app will still launch but Firebase features will not work
+  }
 
-  // TODO: Register Hive adapters for models (will be generated)
-  // Hive.registerAdapter(WalletAdapter());
-  // Hive.registerAdapter(TransactionAdapter());
-  // Hive.registerAdapter(BudgetAdapter());
+  // Initialize notification service
+  await NotificationService().initialize();
 
-  // Open Hive boxes (using dynamic for now, will add type adapters later)
-  await Hive.openBox('wallets');
-  await Hive.openBox('transactions');
-  await Hive.openBox('budgets');
-  await Hive.openBox('settings');
+  // Check and perform automatic backup if due
+  _checkAndPerformAutomaticBackup();
+
+  // Scan for new SMS transactions on app startup
+  _scanForNewTransactions();
 
   runApp(const YaBikeApp());
+}
+
+/// Check if automatic backup is due and perform it in the background
+void _checkAndPerformAutomaticBackup() async {
+  try {
+    final BackupService backupService = BackupService();
+    await backupService.initialize();
+    
+    // Only attempt backup if user is signed in and backup is due
+    if (backupService.isSignedIn && await backupService.isBackupDue()) {
+      await backupService.backupData();
+    }
+  } catch (e) {
+    // Fail silently - don't interrupt app startup
+  }
+}
+
+/// Scan for new SMS transactions on app startup
+void _scanForNewTransactions() async {
+  try {
+    // Check if SMS permission is granted
+    final status = await Permission.sms.status;
+    if (!status.isGranted) {
+      return;
+    }
+
+    final smsRescanService = SmsRescanService();
+    await smsRescanService.rescanAndImportNewTransactions(
+      requestPermission: false, // Don't request on startup, user can do it from settings
+    );
+  } catch (e) {
+    // Fail silently - don't interrupt app startup
+  }
 }

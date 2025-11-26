@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:sms_advanced/sms_advanced.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction_model.dart';
+import '../models/wallet_model.dart';
 import '../repositories/transaction_repository.dart';
 import '../repositories/wallet_repository.dart';
 import 'sms_parser_service.dart';
+import 'notification_service.dart';
 
 /// Service for rescanning SMS messages and importing new transactions
 class SmsRescanService {
@@ -19,42 +20,40 @@ class SmsRescanService {
   /// Returns the number of new transactions imported
   /// 
   /// [forceFullScan] - If true, scans all messages. If false (default), only scans new messages since last scan.
-  Future<int> rescanAndImportNewTransactions({bool forceFullScan = false}) async {
+  /// [requestPermission] - If true, will request permission if not granted. Default is false (silent check).
+  Future<int> rescanAndImportNewTransactions({
+    bool forceFullScan = false,
+    bool requestPermission = false,
+  }) async {
     try {
-      debugPrint('\n====== RESCANNING SMS MESSAGES ======');
-      debugPrint('🔍 Scan mode: ${forceFullScan ? "FULL SCAN" : "INCREMENTAL (new messages only)"}');
-      
       // Check if we have permission
-      final status = await Permission.sms.status;
+      var status = await Permission.sms.status;
+      
+      // Request permission if not granted and requestPermission is true
+      if (!status.isGranted && requestPermission) {
+        status = await Permission.sms.request();
+      }
+      
       if (!status.isGranted) {
-        debugPrint('❌ SMS permission not granted');
         return 0;
       }
 
       // Get last scan timestamp
       final prefs = await SharedPreferences.getInstance();
       final lastScanTimestamp = prefs.getInt(_lastScanKey);
-      final lastScanCount = prefs.getInt(_lastScanCountKey) ?? 0;
       
       DateTime? scanFromDate;
       if (!forceFullScan && lastScanTimestamp != null) {
         scanFromDate = DateTime.fromMillisecondsSinceEpoch(lastScanTimestamp);
-        debugPrint('📅 Last scan: ${scanFromDate.toString()}');
-        debugPrint('📊 Messages scanned in last run: $lastScanCount');
-      } else {
-        debugPrint('📅 No previous scan found or forcing full scan');
       }
 
       // Get existing transaction IDs to avoid duplicates
-      final existingTransactions = _transactionRepository.getAllTransactions();
+      final List<Transaction> existingTransactions = await _transactionRepository.getAllTransactions();
       final existingIds = existingTransactions.map((t) => t.id).toSet();
-      
-      debugPrint('📊 Existing transactions in DB: ${existingIds.length}');
 
       // Query SMS messages from known senders
       final query = SmsQuery();
       final List<SmsMessage> allMessages = [];
-      final startTime = DateTime.now();
 
       // Get messages from Equity Bank (only after last scan date if incremental)
       try {
@@ -63,9 +62,8 @@ class SmsRescanService {
           start: scanFromDate?.millisecondsSinceEpoch,
         );
         allMessages.addAll(equityMessages);
-        debugPrint('📨 Found ${equityMessages.length} Equity Bank messages${scanFromDate != null ? " (since $scanFromDate)" : ""}');
       } catch (e) {
-        debugPrint('⚠️ Error querying Equity Bank messages: $e');
+        // Error querying SMS - continue with other sources
       }
 
       // Get messages from MTN MoMo (only after last scan date if incremental)
@@ -75,23 +73,17 @@ class SmsRescanService {
           start: scanFromDate?.millisecondsSinceEpoch,
         );
         allMessages.addAll(momoMessages);
-        debugPrint('📨 Found ${momoMessages.length} MTN MoMo messages${scanFromDate != null ? " (since $scanFromDate)" : ""}');
       } catch (e) {
-        debugPrint('⚠️ Error querying MTN MoMo messages: $e');
+        // Error querying SMS - continue with other sources
       }
-
-      debugPrint('📱 Total SMS messages to scan: ${allMessages.length}');
       
       // If no new messages, return early
       if (allMessages.isEmpty) {
-        debugPrint('✓ No new messages to scan');
         return 0;
       }
 
       // Parse messages and collect new transactions
       final List<Transaction> newTransactions = [];
-      int skippedDuplicates = 0;
-      int failedToParse = 0;
 
       for (final message in allMessages) {
         try {
@@ -99,67 +91,62 @@ class SmsRescanService {
           final body = message.body ?? '';
           final date = message.date ?? DateTime.now();
 
+          // Skip empty messages
+          if (body.trim().isEmpty) {
+            continue;
+          }
+
           // Parse the SMS
           final transaction = SmsParserService.parseSms(body, address, date);
 
           if (transaction != null) {
             // Check if this is a new transaction
             if (!existingIds.contains(transaction.id)) {
-              // Assign to existing wallet
-              final walletId = _getWalletForTransaction(transaction);
-              if (walletId != null) {
-                final updatedTransaction = transaction.copyWith(
-                  walletId: walletId,
-                );
-                newTransactions.add(updatedTransaction);
-              } else {
-                // If no wallet found, still add the transaction
+              try {
+                // Get or create wallet for this transaction
+                final walletId = await _getWalletForTransaction(transaction);
+                if (walletId != null) {
+                  final updatedTransaction = transaction.copyWith(
+                    walletId: walletId,
+                  );
+                  newTransactions.add(updatedTransaction);
+                } else {
+                  // If no wallet found, still add the transaction
+                  newTransactions.add(transaction);
+                }
+              } catch (e) {
+                // Wallet creation/retrieval failed - still add transaction even if wallet creation failed
                 newTransactions.add(transaction);
               }
-            } else {
-              skippedDuplicates++;
             }
-          } else {
-            failedToParse++;
+            // Note: Duplicates are automatically skipped by checking existing transaction IDs
           }
+          // Note: Failed parsing is handled silently - message is skipped
         } catch (e) {
-          debugPrint('❌ Error parsing message: $e');
-          failedToParse++;
+          // Unexpected error during parsing - skip this message
         }
       }
-
-      final endTime = DateTime.now();
-      final scanDuration = endTime.difference(startTime);
-      
-      debugPrint('\n====== RESCAN SUMMARY ======');
-      debugPrint('⏱️  Scan duration: ${scanDuration.inMilliseconds}ms');
-      debugPrint('✅ New transactions found: ${newTransactions.length}');
-      debugPrint('⏭️  Skipped duplicates: $skippedDuplicates');
-      debugPrint('❌ Failed to parse: $failedToParse');
 
       // Save new transactions to database
       if (newTransactions.isNotEmpty) {
         await _transactionRepository.addTransactions(newTransactions);
-        debugPrint('💾 Saved ${newTransactions.length} new transactions to database');
         
-        // Print breakdown
-        final equityCount = newTransactions.where((t) => t.source == 'EQUITYBANK').length;
-        final momoCount = newTransactions.where((t) => t.source == 'M-MONEY').length;
-        debugPrint('   - Equity Bank: $equityCount');
-        debugPrint('   - MTN MoMo: $momoCount');
+        // Update wallet balances based on new transactions
+        await _updateWalletBalancesFromTransactions(newTransactions);
       }
       
       // Update last scan timestamp
       await prefs.setInt(_lastScanKey, DateTime.now().millisecondsSinceEpoch);
       await prefs.setInt(_lastScanCountKey, allMessages.length);
-      debugPrint('💾 Updated last scan timestamp');
       
-      debugPrint('==============================\n');
+      // Notify user about new transactions
+      if (newTransactions.isNotEmpty) {
+        await NotificationService().notifyNewTransactions(newTransactions.length);
+      }
 
       return newTransactions.length;
-    } catch (e, stackTrace) {
-      debugPrint('❌ ERROR in rescanAndImportNewTransactions: $e');
-      debugPrint('Stack trace: $stackTrace');
+    } catch (e) {
+      // Error during rescan - return 0
       return 0;
     }
   }
@@ -171,9 +158,8 @@ class SmsRescanService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastScanKey);
       await prefs.remove(_lastScanCountKey);
-      debugPrint('✅ Reset SMS scan timestamp - next scan will be a full scan');
     } catch (e) {
-      debugPrint('❌ Error resetting scan timestamp: $e');
+      // Error resetting scan timestamp - continue silently
     }
   }
 
@@ -186,32 +172,173 @@ class SmsRescanService {
         return DateTime.fromMillisecondsSinceEpoch(timestamp);
       }
       return null;
-    } catch (e) {
-      debugPrint('❌ Error getting last scan timestamp: $e');
-      return null;
+    } catch (e) {return null;
     }
   }
 
-  /// Get the appropriate wallet for a transaction based on its source
-  String? _getWalletForTransaction(Transaction transaction) {
-    final wallets = _walletRepository.getActiveWallets();
+  /// Get or create the appropriate wallet for a transaction based on its source
+  Future<String?> _getWalletForTransaction(Transaction transaction) async {
+    final wallets = await _walletRepository.getActiveWallets();
     
     if (transaction.source == 'EQUITYBANK') {
-      // Find Equity Bank wallet
-      final wallet = wallets.firstWhere(
-        (w) => w.provider == 'EquityBank' || w.name.contains('Equity'),
-        orElse: () => wallets.first,
-      );
-      return wallet.id;
+      // Find or create Equity Bank wallet
+      try {
+        final existingWallet = wallets.firstWhere(
+          (w) => w.provider == 'EquityBank' || w.name.toLowerCase().contains('equity'),
+          orElse: () => throw StateError('Not found'),
+        );
+        return existingWallet.id;
+      } catch (e) {
+        // Wallet doesn't exist, create it
+        final newWallet = Wallet(
+          name: 'Equity Bank',
+          type: 'bank',
+          provider: 'EquityBank',
+          currency: transaction.currency,
+          balance: 0.0,
+        );
+        await _walletRepository.addWallet(newWallet);
+        return newWallet.id;
+      }
     } else if (transaction.source == 'M-MONEY') {
-      // Find MTN MoMo wallet
-      final wallet = wallets.firstWhere(
-        (w) => w.provider == 'MTN' || w.name.contains('MTN') || w.name.contains('MoMo'),
-        orElse: () => wallets.first,
-      );
-      return wallet.id;
+      // Find or create MTN MoMo wallet
+      try {
+        final existingWallet = wallets.firstWhere(
+          (w) => w.provider == 'MTN' || 
+                 w.name.toLowerCase().contains('mtn') || 
+                 w.name.toLowerCase().contains('momo'),
+          orElse: () => throw StateError('Not found'),
+        );
+        return existingWallet.id;
+      } catch (e) {
+        // Wallet doesn't exist, create it
+        try {
+          final newWallet = Wallet(
+            name: 'MTN MoMo',
+            type: 'momo',
+            provider: 'MTN',
+            currency: transaction.currency,
+            balance: 0.0,
+          );
+          await _walletRepository.addWallet(newWallet);
+          return newWallet.id;
+        } catch (walletError) {// Return null - transaction will still be added without wallet
+          return null;
+        }
+      }
     }
     
-    return wallets.isNotEmpty ? wallets.first.id : null;
+    // For unknown sources, create a generic wallet
+    // Check if a wallet with this source/provider already exists
+    try {
+      final existingWallet = wallets.firstWhere(
+        (w) => w.provider == transaction.source || w.name == transaction.source,
+        orElse: () => throw StateError('Not found'),
+      );
+      return existingWallet.id;
+    } catch (e) {
+      // Create a new wallet for this unknown source
+      try {
+        final newWallet = Wallet(
+          name: transaction.source,
+          type: 'cash',
+          provider: transaction.source,
+          currency: transaction.currency,
+          balance: 0.0,
+        );
+        await _walletRepository.addWallet(newWallet);
+        return newWallet.id;
+      } catch (walletError) {// Return null - transaction will still be added without wallet
+        return null;
+      }
+    }
+  }
+
+  /// Update wallet balances based on transactions
+  /// For MTN MoMo, uses balance from SMS message if available, otherwise calculates from transactions
+  Future<void> _updateWalletBalancesFromTransactions(List<Transaction> transactions) async {
+    try {
+      // Group transactions by wallet ID
+      final Map<String, List<Transaction>> transactionsByWallet = {};
+      for (final transaction in transactions) {
+        if (transaction.walletId != null && transaction.walletId!.isNotEmpty) {
+          if (!transactionsByWallet.containsKey(transaction.walletId)) {
+            transactionsByWallet[transaction.walletId!] = [];
+          }
+          transactionsByWallet[transaction.walletId!]!.add(transaction);
+        }
+      }
+
+      // Update each wallet's balance
+      for (final entry in transactionsByWallet.entries) {
+        final walletId = entry.key;
+        final walletTransactions = entry.value;
+
+        try {
+          final wallet = await _walletRepository.getWalletById(walletId);
+          if (wallet != null) {
+            double newBalance;
+            
+            // For MTN MoMo, prioritize balance from SMS message if available
+            if (wallet.provider == 'MTN' || wallet.type == 'momo') {
+              // Find the most recent transaction with a balance
+              Transaction? latestTransactionWithBalance;
+              for (final transaction in walletTransactions) {
+                if (transaction.balanceRWF != null && transaction.balanceRWF! > 0) {
+                  if (latestTransactionWithBalance == null || 
+                      transaction.date.isAfter(latestTransactionWithBalance.date)) {
+                    latestTransactionWithBalance = transaction;
+                  }
+                }
+              }
+              
+              if (latestTransactionWithBalance != null && latestTransactionWithBalance.balanceRWF != null) {
+                // Use the balance from the SMS message (most accurate)
+                newBalance = latestTransactionWithBalance.balanceRWF!;
+              } else {
+                // Calculate from transactions if no balance in SMS
+                double netChange = 0.0;
+                for (final transaction in walletTransactions) {
+                  if (transaction.type == 'credit') {
+                    // Income: money received, refunds, adjustments
+                    netChange += transaction.amountRWF;
+                  } else if (transaction.type == 'debit') {
+                    // Expenses: money sent, payments, withdrawals
+                    netChange -= transaction.amountRWF;
+                    // Also subtract fees if present
+                    if (transaction.fee != null && transaction.fee! > 0) {
+                      netChange -= transaction.fee!;
+                    }
+                  }
+                }
+                newBalance = wallet.balance + netChange;
+              }
+            } else {
+              // For other wallets (Equity Bank, etc.), calculate from transactions
+              double netChange = 0.0;
+              for (final transaction in walletTransactions) {
+                if (transaction.type == 'credit') {
+                  netChange += transaction.amountRWF;
+                } else if (transaction.type == 'debit') {
+                  netChange -= transaction.amountRWF;
+                  // Also subtract fees if present
+                  if (transaction.fee != null && transaction.fee! > 0) {
+                    netChange -= transaction.fee!;
+                  }
+                }
+              }
+              newBalance = wallet.balance + netChange;
+            }
+
+            // Update wallet balance
+            await _walletRepository.updateWalletBalance(walletId, newBalance);
+          }
+        } catch (e) {
+        // Error querying SMS - continue with other sources
+      }
+      }
+    } catch (e) {
+      // Error resetting scan timestamp - continue silently
+    }
   }
 }

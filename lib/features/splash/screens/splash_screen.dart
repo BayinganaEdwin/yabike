@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_spacing.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../data/services/auth_service.dart';
 
 /// Splash screen displayed on app launch
 class SplashScreen extends StatefulWidget {
@@ -25,16 +26,57 @@ class _SplashScreenState extends State<SplashScreen> {
     
     if (!mounted) return;
     
-    // Check if first launch
-    final prefs = await SharedPreferences.getInstance();
-    final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+    // Check Firebase authentication status
+    // Note: Firebase Auth automatically persists authentication state
+    // The currentUser will be available after app restart if user was previously signed in
+    final authService = AuthService();
+    final user = authService.currentUser;
     
-    if (hasSeenOnboarding) {
-      // Navigate to home or authentication based on auth status
-      Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+    if (user != null) {
+      // User is signed in (auth state persisted), check email verification
+      try {
+        await user.reload(); // Refresh user data to get latest verification status
+        final updatedUser = authService.currentUser;
+        
+        if (!mounted) return;
+        
+        if (updatedUser?.emailVerified ?? false) {
+          // Email verified, go to main app
+          Navigator.of(context).pushReplacementNamed(AppRoutes.main);
+        } else {
+          // Email not verified, go to verification screen
+          Navigator.of(context).pushReplacementNamed(
+            AppRoutes.verifyEmail,
+            arguments: updatedUser?.email,
+          );
+        }
+      } catch (e) {
+        // If reload fails (e.g., token expired), treat as signed out
+        final prefs = await SharedPreferences.getInstance();
+        final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+        
+        if (!mounted) return;
+        
+        if (hasSeenOnboarding) {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+        } else {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+        }
+      }
     } else {
-      // Navigate to onboarding
-      Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+      // User not signed in, check onboarding status
+      final prefs = await SharedPreferences.getInstance();
+      final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+      
+      if (!mounted) return;
+      
+      if (hasSeenOnboarding) {
+        // Navigate to login
+        Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+      } else {
+        // Navigate to onboarding
+        Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+      }
     }
   }
 
@@ -62,7 +104,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusXLarge),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.blackQuinary.withOpacity(0.2),
+                      color: AppColors.blackQuinary.withValues(alpha: 0.2),
                       blurRadius: 24,
                       offset: const Offset(0, 8),
                     ),
@@ -92,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen> {
               Text(
                 'Smart Finance Management',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.whitePrimary.withOpacity(0.9),
+                      color: AppColors.whitePrimary.withValues(alpha: 0.9),
                     ),
               ),
               

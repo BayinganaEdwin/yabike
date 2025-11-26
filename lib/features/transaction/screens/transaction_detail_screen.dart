@@ -87,7 +87,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                             width: 50,
                             height: 50,
                             decoration: BoxDecoration(
-                              color: color.withOpacity(0.2),
+                              color: color.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Center(
@@ -121,7 +121,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: color.withOpacity(0.2),
+                                    color: color.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
@@ -277,7 +277,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           topRight: Radius.circular(20),
         ),
       ),
-      builder: (context) => Container(
+      builder: (sheetContext) => Container(
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -297,9 +297,18 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Edit Transaction'),
-              onTap: () {
-                Navigator.pop(context);
-                // TODO: Navigate to edit transaction
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                
+                await Navigator.pushNamed(
+                  context,
+                  AppRoutes.addTransaction,
+                  arguments: viewModel.transaction,
+                );
+                
+                // Refresh transaction detail after edit
+                if (!mounted) return;
+                viewModel.initialize(widget.transaction);
               },
             ),
 
@@ -311,7 +320,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 style: TextStyle(color: AppColors.expense),
               ),
               onTap: () {
-                Navigator.pop(context);
+                Navigator.pop(sheetContext);
                 _showDeleteConfirmation(context, viewModel);
               },
             ),
@@ -326,26 +335,34 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   void _showDeleteConfirmation(BuildContext context, TransactionDetailViewModel viewModel) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Transaction'),
         content: const Text('Are you sure you want to delete this transaction? This action cannot be undone.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context); // Close dialog
+              final navigator = Navigator.of(context);
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
+              
+              Navigator.pop(dialogContext); // Close dialog
+              
               final success = await viewModel.deleteTransaction();
-              if (success && mounted) {
-                Navigator.pop(context); // Go back to previous screen
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Transaction deleted successfully'),
-                    backgroundColor: AppColors.income,
-                  ),
-                );
+              if (!success) return;
+              
+              if (!mounted) return;
+              navigator.pop(); // Go back to previous screen
+              
+              if (mounted) {
+                scaffoldMessenger.showSnackBar(
+                const SnackBar(
+                  content: Text('Transaction deleted successfully'),
+                  backgroundColor: AppColors.income,
+                ),
+              );
               }
             },
             child: const Text(

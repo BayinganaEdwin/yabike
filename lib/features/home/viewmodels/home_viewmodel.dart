@@ -27,38 +27,28 @@ class HomeViewModel extends ChangeNotifier {
   bool get hasWallets => _wallets.isNotEmpty;
   bool get hasTransactions => _recentTransactions.isNotEmpty;
   
+  // Cache for calculated values
+  int _totalTransactionCount = 0;
+  double _cachedTotalBalance = 0.0;
+  double _cachedTotalIncome = 0.0;
+  double _cachedTotalExpenses = 0.0;
+
   /// Get total transaction count (all or filtered by selected wallet)
-  int get totalTransactionCount {
-    if (_selectedWallet != null) {
-      return _transactionRepository.getTransactionsByWallet(_selectedWallet!.id).length;
-    }
-    return _transactionRepository.getAllTransactions().length;
-  }
+  int get totalTransactionCount => _totalTransactionCount;
 
   /// Get total balance (all wallets or selected wallet)
-  double get totalBalance {
-    if (_selectedWallet != null) {
-      return _selectedWallet!.balance;
-    }
-    return _walletRepository.getTotalBalance();
-  }
+  /// Note: This returns stored wallet balance, but netBalance is more accurate
+  double get totalBalance => _cachedTotalBalance;
 
   /// Get total income (all wallets or selected wallet)
-  double get totalIncome {
-    return _transactionRepository.getTotalIncome(
-      walletId: _selectedWallet?.id,
-    );
-  }
+  double get totalIncome => _cachedTotalIncome;
 
   /// Get total expenses (all wallets or selected wallet)
-  double get totalExpenses {
-    return _transactionRepository.getTotalExpenses(
-      walletId: _selectedWallet?.id,
-    );
-  }
+  double get totalExpenses => _cachedTotalExpenses;
 
-  /// Get net balance (income - expenses)
-  double get netBalance => totalIncome - totalExpenses;
+  /// Get net balance (income - expenses) - calculated from actual transactions
+  /// This is more accurate than stored wallet balance
+  double get netBalance => _cachedTotalIncome - _cachedTotalExpenses;
 
   /// Get currency (default RWF, or selected wallet's currency)
   String get currency => _selectedWallet?.currency ?? 'RWF';
@@ -81,32 +71,80 @@ class HomeViewModel extends ChangeNotifier {
       await _loadWallets();
       await _loadRecentTransactions();
       
-      // Note: SMS auto-scan removed from initialization to prevent lag
-      // Users can manually refresh to scan for new SMS transactions
-      debugPrint('✓ Home screen initialized (${_recentTransactions.length} transactions)');
+      // Scan for new SMS transactions in the background
+      // Don't await to prevent blocking the UI
+      _scanForNewTransactionsInBackground();
     } catch (e) {
-      debugPrint('Error initializing home screen: $e');
+      // Error during background scan - continue silently
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  /// Scan for new SMS transactions in the background without blocking UI
+  void _scanForNewTransactionsInBackground() async {
+    try {
+      final newCount = await _smsRescanService.rescanAndImportNewTransactions();
+      
+      if (newCount > 0) {
+        _newTransactionsCount = newCount;
+        // Reload data to show new transactions and updated balances
+        await _loadWallets();
+        await _loadRecentTransactions(); // This recalculates income/expenses
+        notifyListeners();
+      }
+    } catch (e) {
+      // Fail silently - don't interrupt user experience
+    }
+  }
+
   /// Load wallets from repository
   Future<void> _loadWallets() async {
-    _wallets = _walletRepository.getActiveWallets();
+    _wallets = await _walletRepository.getActiveWallets();
+    
+    // Update selectedWallet to match the new wallet instances
+    // This prevents DropdownButton errors when wallets are reloaded
+    if (_selectedWallet != null) {
+      try {
+        final updatedWallet = _wallets.firstWhere(
+          (w) => w.id == _selectedWallet!.id,
+        );
+        _selectedWallet = updatedWallet;
+      } catch (e) {
+        // Selected wallet no longer exists, reset to null
+        _selectedWallet = null;
+      }
+    }
+
+    // Update cached total balance
+    if (_selectedWallet != null) {
+      _cachedTotalBalance = _selectedWallet!.balance;
+    } else {
+      _cachedTotalBalance = await _walletRepository.getTotalBalance();
+    }
   }
 
   /// Load recent transactions
   Future<void> _loadRecentTransactions() async {
     if (_selectedWallet != null) {
-      _recentTransactions = _transactionRepository
-          .getTransactionsByWallet(_selectedWallet!.id)
-          .take(10)
-          .toList();
+      final transactions = await _transactionRepository
+          .getTransactionsByWallet(_selectedWallet!.id);
+      _recentTransactions = transactions.take(10).toList();
+      _totalTransactionCount = transactions.length;
     } else {
-      _recentTransactions = _transactionRepository.getRecentTransactions(limit: 10);
+      _recentTransactions = await _transactionRepository.getRecentTransactions(limit: 10);
+      final allTransactions = await _transactionRepository.getAllTransactions();
+      _totalTransactionCount = allTransactions.length;
     }
+
+    // Update cached income and expenses
+    _cachedTotalIncome = await _transactionRepository.getTotalIncome(
+      walletId: _selectedWallet?.id,
+    );
+    _cachedTotalExpenses = await _transactionRepository.getTotalExpenses(
+      walletId: _selectedWallet?.id,
+    );
   }
 
   /// Select a wallet (null for all wallets)
@@ -130,11 +168,9 @@ class HomeViewModel extends ChangeNotifier {
       // Reload all data
       await initialize();
       
-      if (newCount > 0) {
-        debugPrint('Successfully imported $newCount new transactions!');
-      }
+      if (newCount > 0) {}
     } catch (e) {
-      debugPrint('❌ Error during refresh: $e');
+      // Error during background scan - continue silently
     } finally {
       _isRefreshing = false;
       notifyListeners();
@@ -183,8 +219,9 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// Get formatted balance string
+  /// Uses netBalance (calculated from transactions) for accuracy
   String getFormattedBalance() {
-    return '$currency ${_formatNumber(totalBalance)}';
+    return '$currency ${_formatNumber(netBalance)}';
   }
 
   /// Get formatted income string
@@ -198,11 +235,11 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// Get all transactions (filtered by selected wallet if applicable)
-  List<Transaction> getAllTransactionsForChart() {
+  Future<List<Transaction>> getAllTransactionsForChart() async {
     if (_selectedWallet != null) {
-      return _transactionRepository.getTransactionsByWallet(_selectedWallet!.id);
+      return await _transactionRepository.getTransactionsByWallet(_selectedWallet!.id);
     }
-    return _transactionRepository.getAllTransactions();
+    return await _transactionRepository.getAllTransactions();
   }
 
   /// Format number with commas

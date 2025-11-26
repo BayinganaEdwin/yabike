@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../data/models/transaction_model.dart';
 import '../viewmodels/add_transaction_viewmodel.dart';
 import '../widgets/date_picker_bottom_sheet.dart';
 
 class AddTransactionScreen extends StatefulWidget {
-  const AddTransactionScreen({super.key});
+  final Transaction? transaction;
+  
+  const AddTransactionScreen({super.key, this.transaction});
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -25,7 +29,43 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AddTransactionViewModel>().initialize();
+      final viewModel = context.read<AddTransactionViewModel>();
+      viewModel.initialize(widget.transaction);
+      
+      // Listen to ViewModel changes and update controllers
+      viewModel.addListener(() {
+        // Update amount controller if amount changed
+        if (viewModel.amount > 0 && _amountController.text != viewModel.amount.toString()) {
+          // Format amount to avoid unnecessary decimals
+          final amountStr = viewModel.amount % 1 == 0 
+              ? viewModel.amount.toInt().toString() 
+              : viewModel.amount.toString();
+          _amountController.text = amountStr;
+        }
+        // Update description controller if description changed
+        if (viewModel.description.isNotEmpty && _transactionNameController.text != viewModel.description) {
+          _transactionNameController.text = viewModel.description;
+        }
+        
+        // Show feedback for scan results
+        if (viewModel.lastScanError != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _showScanFeedback(viewModel, isError: true);
+          });
+        } else if (viewModel.lastScanConfidence != null && viewModel.lastScanConfidence! < 0.5) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _showScanFeedback(viewModel, isError: false);
+          });
+        }
+      });
+      
+      // Pre-fill form if editing
+      if (widget.transaction != null) {
+        final tx = widget.transaction!;
+        _amountController.text = tx.amount.toString();
+        _transactionNameController.text = tx.description;
+        _noteController.text = tx.rawMessage;
+      }
     });
   }
 
@@ -79,7 +119,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           onPressed: _previousPage,
         ),
         title: Text(
-          _getPageTitle(_currentPage),
+          widget.transaction != null ? 'Edit Transaction' : _getPageTitle(_currentPage),
           style: const TextStyle(
             color: Colors.black,
             fontSize: 20,
@@ -211,6 +251,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField(
+            // ignore: deprecated_member_use
             value: viewModel.selectedWallet,
             decoration: InputDecoration(
               hintText: 'Choose your wallet',
@@ -320,7 +361,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               decoration: BoxDecoration(
                                 color: (viewModel.type == TransactionType.income 
                                     ? AppColors.income 
-                                    : AppColors.expense).withOpacity(0.2),
+                                    : AppColors.expense).withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -456,7 +497,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white,
+                        color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected ? AppColors.primary : Colors.grey.shade300,
@@ -470,7 +511,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: category.color.withOpacity(0.15),
+                              color: category.color.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
@@ -604,12 +645,37 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               const SizedBox(width: 12),
               
+              // Currency selector
+              Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: viewModel.currency,
+                    items: const [
+                      DropdownMenuItem(value: 'RWF', child: Text('RWF')),
+                      DropdownMenuItem(value: 'USD', child: Text('USD')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        viewModel.setCurrency(value);
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              
               // Amount input
               Expanded(
                 child: TextField(
                   controller: _amountController,
                   decoration: InputDecoration(
-                    hintText: 'Enter new amount',
+                    hintText: 'Enter amount',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: AppColors.primary, width: 2),
@@ -623,7 +689,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       borderSide: const BorderSide(color: AppColors.primary, width: 2),
                     ),
                   ),
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (value) {
                     final amount = double.tryParse(value.replaceAll(',', '')) ?? 0;
                     viewModel.setAmount(amount);
@@ -638,29 +704,38 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           const SizedBox(height: 16),
           
           // Scan Receipt button
-          OutlinedButton(
-            onPressed: () {
-              // TODO: Implement receipt scanning
-            },
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-              side: BorderSide(color: Colors.grey.shade300),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          if (viewModel.isScanning)
+            const Center(
+              child: Column(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 8),
+                  Text('Scanning receipt...', style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => _showScanOptions(context, viewModel),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+                side: BorderSide(color: Colors.grey.shade300),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.qr_code_scanner, color: Colors.grey.shade700),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Scan Receipt',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
+                ],
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.qr_code_scanner, color: Colors.grey.shade700),
-                const SizedBox(width: 8),
-                Text(
-                  'Scan Receipt',
-                  style: TextStyle(color: Colors.grey.shade700),
-                ),
-              ],
-            ),
-          ),
           
           const SizedBox(height: 8),
           Text(
@@ -803,7 +878,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.grey.shade50,
+                  color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : Colors.grey.shade50,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected ? AppColors.primary : Colors.grey.shade300,
@@ -1057,7 +1132,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       decoration: BoxDecoration(
                         color: (viewModel.type == TransactionType.income 
                             ? AppColors.income 
-                            : AppColors.expense).withOpacity(0.2),
+                            : AppColors.expense).withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -1082,7 +1157,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             decoration: BoxDecoration(
                               color: (viewModel.type == TransactionType.income 
                                   ? AppColors.income 
-                                  : AppColors.expense).withOpacity(0.2),
+                                  : AppColors.expense).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
@@ -1162,14 +1237,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Widget _buildReviewRow(String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: const TextStyle(fontSize: 14, color: Colors.grey),
         ),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            textAlign: TextAlign.right,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );
@@ -1185,7 +1267,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -1264,5 +1346,90 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       default:
         return false;
     }
+  }
+
+  void _showScanOptions(BuildContext context, AddTransactionViewModel viewModel) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: const Text(
+                'Scan Receipt',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: AppColors.primary),
+              title: const Text('Take a Picture'),
+              onTap: () {
+                Navigator.pop(context);
+                viewModel.scanReceipt(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library, color: AppColors.primary),
+              title: const Text('Select from Gallery'),
+              onTap: () {
+                Navigator.pop(context);
+                viewModel.scanReceipt(ImageSource.gallery);
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showScanFeedback(AddTransactionViewModel viewModel, {required bool isError}) {
+    final message = isError 
+        ? viewModel.lastScanError ?? 'Scan failed'
+        : 'Low confidence scan (${(viewModel.lastScanConfidence! * 100).toStringAsFixed(0)}%). Please verify and fill missing fields.';
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              isError ? Icons.error_outline : Icons.warning_amber,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(message),
+            ),
+          ],
+        ),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.orange.shade700,
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    
+    viewModel.clearScanFeedback();
   }
 }

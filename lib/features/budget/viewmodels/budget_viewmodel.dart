@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../data/models/budget_model.dart';
+import '../../../data/models/transaction_model.dart';
 import '../../../data/repositories/budget_repository.dart';
 import '../../../data/repositories/transaction_repository.dart';
+import '../../../data/services/notification_service.dart';
 
 class BudgetViewModel extends ChangeNotifier {
   final BudgetRepository _budgetRepository = BudgetRepository();
@@ -18,11 +20,15 @@ class BudgetViewModel extends ChangeNotifier {
   
   bool get hasBudgets => _budgets.isNotEmpty;
   
-  double get totalBudgetAmount => _budgetRepository.getTotalBudgetAmount();
-  double get totalSpent => _budgetRepository.getTotalSpent();
-  double get totalRemaining => totalBudgetAmount - totalSpent;
-  double get overallPercentage => totalBudgetAmount > 0 
-      ? (totalSpent / totalBudgetAmount * 100).clamp(0, 100) 
+  // Cache for computed values
+  double _cachedTotalBudgetAmount = 0.0;
+  double _cachedTotalSpent = 0.0;
+  
+  double get totalBudgetAmount => _cachedTotalBudgetAmount;
+  double get totalSpent => _cachedTotalSpent;
+  double get totalRemaining => _cachedTotalBudgetAmount - _cachedTotalSpent;
+  double get overallPercentage => _cachedTotalBudgetAmount > 0 
+      ? (_cachedTotalSpent / _cachedTotalBudgetAmount * 100).clamp(0, 100) 
       : 0;
 
   /// Initialize and load budgets
@@ -34,7 +40,7 @@ class BudgetViewModel extends ChangeNotifier {
       await _loadBudgets();
       await _updateBudgetSpending();
     } catch (e) {
-      debugPrint('Error initializing budgets: $e');
+      // Error during initialization - continue silently
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -43,15 +49,18 @@ class BudgetViewModel extends ChangeNotifier {
 
   /// Load all budgets from repository
   Future<void> _loadBudgets() async {
-    _budgets = _budgetRepository.getActiveBudgets();
+    _budgets = await _budgetRepository.getActiveBudgets();
+    _cachedTotalBudgetAmount = await _budgetRepository.getTotalBudgetAmount();
+    _cachedTotalSpent = await _budgetRepository.getTotalSpent();
   }
 
   /// Update budget spending based on transactions
   Future<void> _updateBudgetSpending() async {
+    final List<Transaction> allTransactions = await _transactionRepository.getAllTransactions();
+    
     for (final budget in _budgets) {
       // Get transactions within budget period
-      final transactions = _transactionRepository
-          .getAllTransactions()
+      final List<Transaction> transactions = allTransactions
           .where((t) => 
               t.type == 'debit' && // Only expenses
               t.category == budget.category &&
@@ -65,6 +74,9 @@ class BudgetViewModel extends ChangeNotifier {
       // Update if different
       if (spent != budget.spent) {
         await _budgetRepository.updateBudgetSpent(budget.id, spent);
+        
+        // Check budget alerts
+        await NotificationService().checkBudgetAlert(budget, spent);
       }
     }
 
@@ -80,7 +92,9 @@ class BudgetViewModel extends ChangeNotifier {
   /// Add a new budget
   Future<void> addBudget(Budget budget) async {
     await _budgetRepository.addBudget(budget);
-    await refresh();
+    // Reload budgets immediately to show the new budget
+    await _loadBudgets();
+    notifyListeners();
   }
 
   /// Update an existing budget

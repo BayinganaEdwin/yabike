@@ -12,7 +12,7 @@ extension StringExtensions on String {
 
   /// Check if string is phone number
   bool isPhoneNumber() {
-    return RegExp(r'^(250|07)\d{9}$').hasMatch(replaceAll(' ', ''));
+    return RegExp(r'^(250\d{9}|07\d{8})$').hasMatch(replaceAll(' ', ''));
   }
 
   /// Truncate string with ellipsis

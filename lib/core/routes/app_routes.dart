@@ -3,6 +3,11 @@ import 'package:provider/provider.dart';
 import '../../features/splash/screens/splash_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/main/screens/main_screen.dart';
+import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/signup_screen.dart';
+import '../../features/auth/screens/verify_email_screen.dart';
+import '../../features/auth/screens/forgot_password_screen.dart';
+import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../features/wallet/screens/wallet_name_screen.dart';
 import '../../features/wallet/viewmodels/create_wallet_viewmodel.dart';
 import '../../features/sms_integration/screens/sms_terms_screen.dart';
@@ -15,6 +20,22 @@ import '../../features/transaction/viewmodels/transaction_detail_viewmodel.dart'
 import '../../data/models/transaction_model.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../features/settings/screens/categories_screen.dart';
+import '../../features/settings/screens/backup_screen.dart';
+import '../../features/settings/viewmodels/backup_viewmodel.dart';
+import '../../features/settings/viewmodels/categories_viewmodel.dart';
+import '../../features/settings/viewmodels/notification_settings_viewmodel.dart';
+import '../../features/settings/screens/wallet_settings_screen.dart';
+import '../../features/settings/viewmodels/wallet_settings_viewmodel.dart';
+import '../../features/settings/screens/edit_wallet_screen.dart';
+import '../../features/settings/screens/notification_settings_screen.dart';
+import '../../features/notifications/screens/notification_inbox_screen.dart';
+import '../../features/notifications/viewmodels/notification_inbox_viewmodel.dart';
+import '../../features/security/viewmodels/security_settings_viewmodel.dart';
+import '../../features/security/screens/security_settings_screen.dart';
+import '../../features/security/screens/setup_pin_screen.dart';
+import '../../features/security/screens/change_pin_screen.dart';
+import '../../features/security/screens/unlock_screen.dart';
+import '../../data/models/wallet_model.dart';
 
 /// App route names
 class AppRoutes {
@@ -29,6 +50,10 @@ class AppRoutes {
   static const String smsLoading = '/sms/loading';
 
   // Authentication
+  static const String login = '/auth/login';
+  static const String signUp = '/auth/signup';
+  static const String verifyEmail = '/auth/verify-email';
+  static const String forgotPassword = '/auth/forgot-password';
   static const String createPin = '/auth/create-pin';
   static const String confirmPin = '/auth/confirm-pin';
   static const String setupBiometric = '/auth/setup-biometric';
@@ -44,6 +69,7 @@ class AppRoutes {
   static const String walletDetail = '/wallets/detail';
   static const String createWallet = '/wallets/create';
   static const String editWallet = '/wallets/edit';
+  static const String walletSettings = '/settings/wallets';
 
   // Transactions
   static const String transactions = '/transactions';
@@ -61,10 +87,14 @@ class AppRoutes {
   // Settings
   static const String settings = '/settings';
   static const String categories = '/settings/categories';
+  static const String backup = '/settings/backup';
   static const String profile = '/settings/profile';
   static const String security = '/settings/security';
+  static const String setupPin = '/security/setup-pin';
+  static const String changePin = '/security/change-pin';
   static const String appearance = '/settings/appearance';
   static const String notifications = '/settings/notifications';
+  static const String notificationInbox = '/notifications/inbox';
   static const String dataManagement = '/settings/data-management';
 }
 
@@ -81,6 +111,43 @@ class RouteGenerator {
       case AppRoutes.onboarding:
         return MaterialPageRoute(
           builder: (_) => const OnboardingScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.login:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => AuthViewModel(),
+            child: const LoginScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.signUp:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => AuthViewModel(),
+            child: const SignUpScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.verifyEmail:
+        final email = settings.arguments as String?;
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => AuthViewModel(),
+            child: VerifyEmailScreen(email: email),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.forgotPassword:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => AuthViewModel(),
+            child: const ForgotPasswordScreen(),
+          ),
           settings: settings,
         );
 
@@ -131,8 +198,7 @@ class RouteGenerator {
         final viewModel = settings.arguments as SmsIntegrationViewModel?;
         
         if (viewModel == null) {
-          // This should never happen - log error and create fallback
-          debugPrint('⚠️ ERROR: SmsLoadingScreen requires SmsIntegrationViewModel argument!');
+          // This should never happen - create fallback
           return MaterialPageRoute(
             builder: (_) => ChangeNotifierProvider(
               create: (_) => SmsIntegrationViewModel(),
@@ -152,10 +218,11 @@ class RouteGenerator {
         );
 
       case AppRoutes.addTransaction:
+        final transaction = settings.arguments as Transaction?;
         return MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider(
             create: (_) => AddTransactionViewModel(),
-            child: const AddTransactionScreen(),
+            child: AddTransactionScreen(transaction: transaction),
           ),
           settings: settings,
         );
@@ -185,13 +252,99 @@ class RouteGenerator {
 
       case AppRoutes.settings:
         return MaterialPageRoute(
-          builder: (_) => const SettingsScreen(),
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => AuthViewModel(),
+            child: const SettingsScreen(),
+          ),
           settings: settings,
         );
 
       case AppRoutes.categories:
         return MaterialPageRoute(
-          builder: (_) => const CategoriesScreen(),
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => CategoriesViewModel()..initialize(),
+            child: const CategoriesScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.backup:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => BackupViewModel()..initialize(),
+            child: const BackupScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.notifications:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => NotificationSettingsViewModel()..initialize(),
+            child: const NotificationSettingsScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.notificationInbox:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => NotificationInboxViewModel()..initialize(),
+            child: const NotificationInboxScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.security:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => SecuritySettingsViewModel()..initialize(),
+            child: const SecuritySettingsScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.setupPin:
+        return MaterialPageRoute(
+          builder: (_) => const SetupPinScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.changePin:
+        return MaterialPageRoute(
+          builder: (_) => const ChangePinScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.unlock:
+        return MaterialPageRoute(
+          builder: (_) => const UnlockScreen(),
+          settings: settings,
+        );
+
+      case AppRoutes.walletSettings:
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => WalletSettingsViewModel()..initialize(),
+            child: const WalletSettingsScreen(),
+          ),
+          settings: settings,
+        );
+
+      case AppRoutes.editWallet:
+        final wallet = settings.arguments as Wallet?;
+        if (wallet == null) {
+          return MaterialPageRoute(
+            builder: (_) => const Scaffold(
+              body: Center(child: Text('Wallet not found')),
+            ),
+          );
+        }
+        return MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider.value(
+            value: WalletSettingsViewModel()..initialize(),
+            child: EditWalletScreen(wallet: wallet),
+          ),
           settings: settings,
         );
 

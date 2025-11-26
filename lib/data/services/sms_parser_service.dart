@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import '../models/transaction_model.dart';
@@ -78,7 +77,6 @@ class SmsParserService {
   static Transaction? parseSms(String message, String sender, DateTime date) {
     // Filter out non-transaction messages
     if (!isTransactionMessage(message, sender)) {
-      debugPrint('Filtered out: Not a transaction message');
       return null;
     }
     
@@ -257,7 +255,7 @@ class SmsParserService {
       }
 
       // Pattern 5: Card authorization
-      // Example: "Dear UWAMBAJE, Auth for card 4576..8017 Date:2024-12-14 00:10:33 Amt: USD 20.00 Details:VERCEL INC."
+      // Example: "Dear UWAMBAJE, Auth for card 4576..8017 Date:2025-04-04 00:10:33 Amt: USD 20.00 Details:VERCEL INC."
       final cardAuthMatch = RegExp(
         r'Auth for card.*?Amt:\s+(USD|RWF)\s+(\d+(?:\.\d+)?)\s+Details:\s*(.+)',
         caseSensitive: false
@@ -266,7 +264,21 @@ class SmsParserService {
       if (cardAuthMatch != null) {
         final currency = cardAuthMatch.group(1)!;
         final amount = double.parse(cardAuthMatch.group(2)!);
-        final merchant = cardAuthMatch.group(3)!.split('.').first.trim();
+        
+        // Safely extract merchant name - handle empty split results
+        final detailsGroup = cardAuthMatch.group(3);
+        String merchant = 'Unknown Merchant';
+        if (detailsGroup != null && detailsGroup.isNotEmpty) {
+          final splitResult = detailsGroup.split('.');
+          if (splitResult.isNotEmpty && splitResult.first.trim().isNotEmpty) {
+            merchant = splitResult.first.trim();
+          } else {
+            merchant = detailsGroup.trim();
+          }
+          if (merchant.isEmpty) {
+            merchant = 'Unknown Merchant';
+          }
+        }
         
         final amountRWF = currency.toUpperCase() == 'USD' ? amount * usdToRwf : amount;
         
@@ -291,7 +303,7 @@ class SmsParserService {
       }
 
       // Pattern 6: Card debit
-      // Example: "Dear UWAMBAJE, Debit for card 4576..8017 Date:2024-07-24 10:54:29 Amt: USD 0.00 Details:Card Product"
+      // Example: "Dear UWAMBAJE, Debit for card 4576..8017 Date:2025-05-05 10:54:29 Amt: USD 0.00 Details:Card Product"
       final cardDebitMatch = RegExp(
         r'Debit for card.*?Amt:\s+(USD|RWF)\s+(\d+(?:\.\d+)?)',
         caseSensitive: false
@@ -360,13 +372,17 @@ class SmsParserService {
 
       return null;
     } catch (e) {
-      debugPrint('Error parsing Equity Bank SMS: $e');
+      // Error parsing message - return null to skip
       return null;
     }
   }
 
   static Transaction? _parseMTNMoMoSMS(String message, DateTime date) {
     try {
+      // Validate message is not empty
+      if (message.trim().isEmpty) {
+        return null;
+      }
       // Pattern 1a: Money sent with *165*S* format
       // Example: "*165*S*400 RWF transferred to Jean Claude Sizeni (250782016311) from 22994074 at 2023-07-01 16:03:31 .Fee was:1500 RWF. New balance: 134500 RWF."
       final sentShortCodeMatch = RegExp(
@@ -453,10 +469,11 @@ class SmsParserService {
         );
       }
 
-      // Pattern 2a: Money received with *162* or *165* format
+      // Pattern 2a: Money received with *162*, *164*R*, or *165* format
       // Example: "*162*R*5000 RWF received from John Doe (250788123456) at 2023-07-01 16:03:31. New balance: 140000 RWF."
+      // Example: "*164*R*Y'ello, You have received 43500 RWF from Olivier MUGISHA 250782456987. Transaction completed..."
       final receivedShortCodeMatch = RegExp(
-        r'\*16[25]\*[RS]?\*(\d+)\s+RWF\s+received\s+from\s+([^(]+)\((\d+)\)',
+        r'\*16[245]\*[RS]?\*(?:Y.ello,?\s+)?(?:You have received|received)\s+([\d,]+)\s+RWF\s+from\s+([A-Z\s]+?)\s+(\d+)',
         caseSensitive: false
       ).firstMatch(message);
       
@@ -636,7 +653,7 @@ class SmsParserService {
       }
 
       // Pattern 6: Transaction reversal/refund
-      // Example: "*143*S*Your transaction to XXX IMANIZABAYO (250793053479) with 5000 RWF has been reversed at 2024-11-11 15:17:21. Your new balance is 5093 RWF."
+      // Example: "*143*S*Your transaction to XXX IMANIZABAYO (250793053479) with 5000 RWF has been reversed at 2025-06-06 15:17:21. Your new balance is 5093 RWF."
       final reversalMatch = RegExp(
         r'\*143\*S?\*Your transaction to\s+([^(]+)\((\d+)\)\s+with\s+([\d,]+)\s+RWF\s+has been reversed',
         caseSensitive: false
@@ -675,8 +692,9 @@ class SmsParserService {
 
       // Pattern 7: Shortened merchant payment format (without "on your MOMO account")
       // Example: "*164*S*Y'ello, A transaction of 100 RWF by MTN RWANDACELL LIMITED was completed at 2025-10-11 01:01:29. Balance:72760 RWF. Fee 0 RWF. FT Id: 23409949413.*RW#"
+      // Also handles: "*164*S*Y'ello, A transaction of 23400 RWF by MTN RWANDACELL..." (without "was completed")
       final shortMerchantMatch = RegExp(
-        r"\*164\*S?\*Y'ello,?\s+A transaction of\s+([\d,]+)\s+RWF\s+by\s+([^.]+?)\s+was completed",
+        r"\*164\*S?\*Y'ello,?\s+A transaction of\s+([\d,]+)\s+RWF\s+by\s+([^.]+?)(?:\s+was completed|\s+at|\s+on|\.|$)",
         caseSensitive: false
       ).firstMatch(message);
       
@@ -782,7 +800,7 @@ class SmsParserService {
 
       return null;
     } catch (e) {
-      debugPrint('Error parsing MTN MoMo SMS: $e');
+      // Error parsing message - return null to skip
       return null;
     }
   }

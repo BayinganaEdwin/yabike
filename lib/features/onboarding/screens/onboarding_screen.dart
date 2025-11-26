@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
@@ -77,17 +76,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     
     if (!mounted) return;
     
-    // Check platform - Android users go to SMS integration, iOS users to manual wallet creation
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    
-    if (isAndroid) {
-      // Android: Show SMS Terms & Conditions
-      Navigator.of(context).pushReplacementNamed(AppRoutes.smsTerms);
-    } else {
-      // iOS/Other: Manual wallet creation
-      Navigator.of(context).pushReplacementNamed(AppRoutes.createWallet);
-    }
+    // Navigate to login screen after onboarding
+    Navigator.of(context).pushReplacementNamed(AppRoutes.login);
   }
+
 
   @override
   Widget build(BuildContext context) {

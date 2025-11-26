@@ -62,7 +62,7 @@ class Category {
       'name': name,
       'description': description,
       'icon': icon.codePoint,
-      'color': color.value,
+      'color': (((color.a * 255.0).round() & 0xff) << 24) | (((color.r * 255.0).round() & 0xff) << 16) | (((color.g * 255.0).round() & 0xff) << 8) | ((color.b * 255.0).round() & 0xff),
       'type': type.name,
       'isDefault': isDefault,
       'createdAt': createdAt.toIso8601String(),

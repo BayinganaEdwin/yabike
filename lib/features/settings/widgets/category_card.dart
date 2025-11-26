@@ -27,7 +27,7 @@ class CategoryCard extends StatelessWidget {
           border: Border.all(color: AppColors.grayPrimary),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -35,13 +35,14 @@ class CategoryCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.max,
           children: [
             // Icon
             Container(
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: category.color.withOpacity(0.15),
+                color: category.color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -57,31 +58,37 @@ class CategoryCard extends StatelessWidget {
               category.name,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
+                fontSize: 16,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             
-            // Description
-            Expanded(
+            // Description - Fixed height to prevent layout issues
+            SizedBox(
+              height: 36, // Fixed height for 2 lines of text
               child: Text(
-                category.description,
+                category.description.isNotEmpty 
+                    ? category.description 
+                    : 'No description available',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
+                  fontSize: 12,
+                  height: 1.2, // Line height
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             
-            const SizedBox(height: 8),
+            const Spacer(),
             
-            // Usage indicator (placeholder)
+            // Usage indicator
             Row(
               children: [
                 Icon(
-                  Icons.trending_up,
+                  Icons.show_chart,
                   size: 14,
                   color: AppColors.textSecondary,
                 ),
@@ -91,6 +98,7 @@ class CategoryCard extends StatelessWidget {
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.textSecondary,
                     fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],

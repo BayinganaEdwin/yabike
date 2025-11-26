@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../data/models/budget_model.dart';
 import '../viewmodels/budget_viewmodel.dart';
 import 'create_budget_screen.dart';
 import 'budget_detail_screen.dart';
@@ -45,7 +46,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
             ),
             onPressed: () async {
+              // 1. Read ViewModel synchronously BEFORE the async gap
               final existingViewModel = context.read<BudgetViewModel>();
+              
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -55,8 +58,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
                 ),
               );
+              
+              // 2. Combine the result check with the mounted check
               if (result == true && mounted) {
-                context.read<BudgetViewModel>().initialize();
+                // 3. Use the synchronously captured instance (Fix applied here)
+                existingViewModel.initialize();
               }
             },
           ),
@@ -130,7 +136,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -161,7 +167,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
                   onPressed: () async {
+                    // 1. Read ViewModel synchronously BEFORE the async gap
                     final existingViewModel = context.read<BudgetViewModel>();
+                    
                     final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -171,8 +179,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         ),
                       ),
                     );
+                    
+                    // 2. Combine the result check with the mounted check
                     if (result == true && mounted) {
-                      context.read<BudgetViewModel>().initialize();
+                      // 3. Use the synchronously captured instance (Fix applied here)
+                      existingViewModel.initialize();
                     }
                   },
                   icon: const Icon(Icons.add, size: 18),
@@ -227,7 +238,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: Text(
                   '??',
                   style: theme.textTheme.displaySmall?.copyWith(
-                    color: AppColors.primary.withOpacity(0.6),
+                    color: AppColors.primary.withValues(alpha: 0.6),
                   ),
                 ),
               ),
@@ -290,7 +301,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
     
     return InkWell(
       onTap: () async {
+        // 1. Read ViewModel synchronously BEFORE the async gap
         final existingViewModel = context.read<BudgetViewModel>();
+        
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
@@ -300,8 +313,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
           ),
         );
+        
+        // 2. Combine the result check with the mounted check
         if (result == true && mounted) {
-          context.read<BudgetViewModel>().initialize();
+          existingViewModel.initialize();
         }
       },
       borderRadius: BorderRadius.circular(12),
@@ -336,7 +351,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 
-  Widget _buildBudgetCard(budget) {
+  Widget _buildBudgetCard(Budget budget) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     
@@ -369,14 +384,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     return InkWell(
       onTap: () async {
+        // 1. Read ViewModel synchronously BEFORE the async gap
+        final budgetViewModel = context.read<BudgetViewModel>();
+
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => BudgetDetailScreen(budget: budget),
           ),
         );
+        
+        // 2. Combine the result check with the mounted check
         if (result == true && mounted) {
-          context.read<BudgetViewModel>().initialize();
+          // 3. Use the synchronously captured instance
+          budgetViewModel.initialize(); // FIX: Use the variable and check mounted
         }
       },
       borderRadius: BorderRadius.circular(16),
@@ -392,7 +413,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -409,7 +430,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: getStatusColor().withOpacity(0.15),
+                    color: getStatusColor().withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(

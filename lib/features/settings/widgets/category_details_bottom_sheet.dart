@@ -52,7 +52,7 @@ class CategoryDetailsBottomSheet extends StatelessWidget {
                         width: 60,
                         height: 60,
                         decoration: BoxDecoration(
-                          color: category.color.withOpacity(0.15),
+                          color: category.color.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Icon(
