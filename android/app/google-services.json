@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "534512712882",
+    "project_id": "yabike-d1f40",
+    "storage_bucket": "yabike-d1f40.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534512712882:android:d9bab39d87f8641c975dab",
+        "android_client_info": {
+          "package_name": "com.example.yabike"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "534512712882-mp3h0i6qd2b51k7iffk32i9fmd8vtnbu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.yabike",
+            "certificate_hash": "fd3ff4ba5fb0cfe58dc7dc88a6db337b3fa43862"
+          }
+        },
+        {
+          "client_id": "534512712882-7pmklrk1hir7idms2d38gsu7j7kjc2f4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBr-IeybCMBs1HgUcLj3Na7OIVQ3Ok16Ak"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "534512712882-7pmklrk1hir7idms2d38gsu7j7kjc2f4.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "534512712882-h8q1el4ko9qh0sf266cgullb5jju1t7i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.yabike"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

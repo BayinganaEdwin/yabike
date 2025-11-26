@@ -26,6 +26,7 @@ class CreateBudgetStepperScreen extends StatefulWidget {
 
 class _CreateBudgetStepperScreenState extends State<CreateBudgetStepperScreen> with TickerProviderStateMixin {
   int _currentStep = 0;
+  bool _isCreating = false;
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
@@ -201,7 +202,11 @@ class _CreateBudgetStepperScreenState extends State<CreateBudgetStepperScreen> w
   }
 
   Future<void> _createBudget() async {
-    if (!_validateCurrentStep()) return;
+    if (!_validateCurrentStep() || _isCreating) return;
+
+    setState(() {
+      _isCreating = true;
+    });
 
     try {
       final amount = double.parse(_amountController.text.replaceAll(',', ''));
@@ -249,7 +254,15 @@ class _CreateBudgetStepperScreenState extends State<CreateBudgetStepperScreen> w
         }
       }
     } catch (e) {
-      _showSnackBar('Failed to ${widget.isEditing ? 'update' : 'create'} budget: $e', isError: true);
+      if (mounted) {
+        _showSnackBar('Failed to ${widget.isEditing ? 'update' : 'create'} budget: $e', isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCreating = false;
+        });
+      }
     }
   }
 
@@ -311,12 +324,12 @@ class _CreateBudgetStepperScreenState extends State<CreateBudgetStepperScreen> w
             onBack: _currentStep > 0 ? _previousStep : null,
             onNext: _currentStep < 3 ? _nextStep : _createBudget,
             finishButtonText: widget.isEditing ? 'Update Budget' : 'Create Budget',
+            isLoading: _isCreating,
           ),
         ],
       ),
     );
   }
-
 
   Widget _buildStepContent() {
     switch (_currentStep) {
@@ -341,9 +354,7 @@ class _CreateBudgetStepperScreenState extends State<CreateBudgetStepperScreen> w
             setState(() {
               _selectedPeriod = period;
               // Auto-calculate dates based on period
-              if (_startDate == null) {
-                _startDate = DateTime.now();
-              }
+              _startDate ??= DateTime.now();
               final periodData = _periods.firstWhere((p) => p['name'] == period);
               _endDate = _startDate!.add(Duration(days: periodData['days']));
             });

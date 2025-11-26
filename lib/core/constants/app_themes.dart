@@ -165,7 +165,7 @@ class AppThemes {
         borderRadius: BorderRadius.circular(16),
       ),
       color: AppColors.surface,
-      shadowColor: AppColors.blackQuinary.withOpacity(0.1),
+      shadowColor: AppColors.blackQuinary.withValues(alpha: 0.1),
     ),
 
     // Input Decoration Theme
@@ -209,7 +209,7 @@ class AppThemes {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textWhite,
         elevation: 2,
-        shadowColor: AppColors.primary.withOpacity(0.3),
+        shadowColor: AppColors.primary.withValues(alpha: 0.3),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -413,7 +413,7 @@ class AppThemes {
         borderRadius: BorderRadius.circular(16),
       ),
       color: AppColors.surfaceDark,
-      shadowColor: AppColors.blackQuinary.withOpacity(0.3),
+      shadowColor: AppColors.blackQuinary.withValues(alpha: 0.3),
     ),
 
     // Input Decoration Theme
@@ -457,7 +457,7 @@ class AppThemes {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textWhite,
         elevation: 2,
-        shadowColor: AppColors.primary.withOpacity(0.3),
+        shadowColor: AppColors.primary.withValues(alpha: 0.3),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),

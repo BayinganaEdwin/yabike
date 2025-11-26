@@ -11,7 +11,10 @@ import 'package:fl_chart/fl_chart.dart';
 class TransactionsScreen extends StatefulWidget {
   final bool showBottomNav;
 
-  const TransactionsScreen({super.key, this.showBottomNav = true});
+  const TransactionsScreen({
+    super.key,
+    this.showBottomNav = true,
+  });
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -51,11 +54,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     border: Border.all(color: Colors.black, width: 1.5),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
-                    Icons.arrow_back,
-                    color: Colors.black,
-                    size: 20,
-                  ),
+                  child: const Icon(Icons.arrow_back, color: Colors.black, size: 20),
                 ),
                 onPressed: () => Navigator.pop(context),
               )
@@ -76,11 +75,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 border: Border.all(color: Colors.grey.shade300),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(
-                Icons.filter_list,
-                color: Colors.black,
-                size: 20,
-              ),
+              child: const Icon(Icons.filter_list, color: Colors.black, size: 20),
             ),
             onPressed: () {
               _showFilterDialog(context);
@@ -91,9 +86,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             icon: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: _showSearch
-                    ? AppColors.primary.withOpacity(0.1)
-                    : Colors.transparent,
+                color: _showSearch ? AppColors.primary.withValues(alpha: 0.1) : Colors.transparent,
                 border: Border.all(
                   color: _showSearch ? AppColors.primary : Colors.grey.shade300,
                 ),
@@ -198,7 +191,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 _buildTransactionListSliver(viewModel),
 
                 // Footer padding
-                const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+                const SliverPadding(
+                  padding: EdgeInsets.only(bottom: 24),
+                ),
               ],
             ),
           );
@@ -232,23 +227,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               if (range['value'] == 'today') {
                 final today = DateTime.now();
                 final start = DateTime(today.year, today.month, today.day);
-                final end = DateTime(
-                  today.year,
-                  today.month,
-                  today.day,
-                  23,
-                  59,
-                  59,
-                );
+                final end = DateTime(today.year, today.month, today.day, 23, 59, 59);
                 viewModel.setDateRangeFilter(start, end);
               } else if (range['value'] == 'week') {
                 final now = DateTime.now();
                 final weekStart = now.subtract(Duration(days: now.weekday - 1));
-                final start = DateTime(
-                  weekStart.year,
-                  weekStart.month,
-                  weekStart.day,
-                );
+                final start = DateTime(weekStart.year, weekStart.month, weekStart.day);
                 final end = DateTime.now();
                 viewModel.setDateRangeFilter(start, end);
               } else if (range['value'] == 'month') {
@@ -293,10 +277,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Future<void> _showCustomDateRangePicker(
-    BuildContext context,
-    TransactionsViewModel viewModel,
-  ) async {
+  Future<void> _showCustomDateRangePicker(BuildContext context, TransactionsViewModel viewModel) async {
     final DateTimeRange? picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
@@ -322,8 +303,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (picked != null) {
       viewModel.setDateRangeFilter(picked.start, picked.end);
       setState(() {
-        _selectedDateRange =
-            '${DateFormat('MMM d').format(picked.start)} - ${DateFormat('MMM d').format(picked.end)}';
+        _selectedDateRange = '${DateFormat('MMM d').format(picked.start)} - ${DateFormat('MMM d').format(picked.end)}';
       });
     }
   }
@@ -342,7 +322,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         children: [
           Text(
             'Net Balance: ${viewModel.currency}',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade600,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -385,7 +368,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     const SizedBox(width: 8),
                     const Text(
                       'Income',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
                     ),
                   ],
                 ),
@@ -427,7 +413,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     const SizedBox(width: 8),
                     const Text(
                       'Expenses',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
                     ),
                   ],
                 ),
@@ -465,87 +454,88 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     // Flatten the grouped structure into a single list for efficient rendering
     final List<dynamic> flatList = [];
-
+    
     // Add header first
     flatList.add({'type': 'list_header'});
-
+    
     // Add date headers and transactions
     for (final dateKey in dateKeys) {
       flatList.add({'type': 'date_header', 'text': dateKey});
-      flatList.addAll(
-        grouped[dateKey]!.map((tx) => {'type': 'transaction', 'data': tx}),
-      );
+      flatList.addAll(grouped[dateKey]!.map((tx) => {'type': 'transaction', 'data': tx}));
     }
 
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverList(
         // Use SliverChildBuilderDelegate for TRUE lazy loading
-        delegate: SliverChildBuilderDelegate((context, index) {
-          final item = flatList[index];
-
-          if (item['type'] == 'list_header') {
-            // Transaction list header with count
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(
-                children: [
-                  const Text(
-                    'Transaction List',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${viewModel.transactions.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final item = flatList[index];
+            
+            if (item['type'] == 'list_header') {
+              // Transaction list header with count
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Row(
+                  children: [
+                    const Text(
+                      'Transaction List',
+                      style: TextStyle(
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          } else if (item['type'] == 'date_header') {
-            // Date header
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12, top: 8),
-              child: Text(
-                item['text'] as String,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${viewModel.transactions.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          } else {
-            // Transaction item
-            final transaction = item['data'] as Transaction;
-            return TransactionListItem(
-              transaction: transaction,
-              walletName: viewModel.getWalletName(transaction.walletId),
-              emoji: viewModel.getTransactionEmoji(transaction.id),
-              onTap: () {
-                Navigator.pushNamed(
-                  context,
-                  AppRoutes.transactionDetail,
-                  arguments: transaction,
-                );
-              },
-            );
-          }
-        }, childCount: flatList.length),
+              );
+            } else if (item['type'] == 'date_header') {
+              // Date header
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12, top: 8),
+                child: Text(
+                  item['text'] as String,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            } else {
+              // Transaction item
+              final transaction = item['data'] as Transaction;
+              return TransactionListItem(
+                transaction: transaction,
+                walletName: viewModel.getWalletName(transaction.walletId),
+                emoji: viewModel.getTransactionEmoji(transaction.id),
+                onTap: () {
+                  Navigator.pushNamed(
+                    context,
+                    AppRoutes.transactionDetail,
+                    arguments: transaction,
+                  );
+                },
+              );
+            }
+          },
+          childCount: flatList.length,
+        ),
       ),
     );
   }
@@ -553,7 +543,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget _buildCategoriesSection(TransactionsViewModel viewModel) {
     final categoryStats = viewModel.getCategoryStats();
     final expenseStats = categoryStats['expenses']!;
-
+    
     // If no expense data, show empty state
     if (expenseStats.isEmpty) {
       return Column(
@@ -561,7 +551,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         children: [
           const Text(
             'Expense Categories',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 16),
           Center(
@@ -589,10 +582,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       children: [
         const Text(
           'Expense Categories',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 16),
-
+        
         // Pie Chart
         SizedBox(
           height: 250,
@@ -609,7 +605,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       final stat = entry.value;
                       final percentage = stat['percentage'] as double;
                       final color = stat['color'] as Color;
-
+                      
                       return PieChartSectionData(
                         value: percentage,
                         title: '${percentage.toStringAsFixed(0)}%',
@@ -630,9 +626,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
                 ),
               ),
-
+              
               const SizedBox(width: 16),
-
+              
               // Legend
               Expanded(
                 flex: 2,
@@ -643,7 +639,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     final category = stat['category'] as String;
                     final percentage = stat['percentage'] as double;
                     final color = stat['color'] as Color;
-
+                    
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
@@ -692,10 +688,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       children: [
         const Text(
           'Top Categories',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 16),
-
+        
         // Income section
         if (categoryStats['income']!.isNotEmpty) ...[
           Row(
@@ -711,7 +710,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(width: 8),
               const Text(
                 'Top Income Sources',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -727,10 +729,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               AppColors.income,
               viewModel.currency,
             );
-          }).toList(),
+          }),
           const SizedBox(height: 20),
         ],
-
+        
         // Expenses section
         if (categoryStats['expenses']!.isNotEmpty) ...[
           Row(
@@ -746,7 +748,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               const SizedBox(width: 8),
               const Text(
                 'Top Expenses',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -762,31 +767,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               AppColors.expense,
               viewModel.currency,
             );
-          }).toList(),
+          }),
         ],
       ],
     );
   }
 
-  Widget _buildModernRankCard(
-    int rank,
-    String category,
-    double percentage,
-    double amount,
-    Color color,
-    String currency,
-  ) {
+  Widget _buildModernRankCard(int rank, String category, double percentage, double amount, Color color, String currency) {
     // Medal icons for top 3
     String getMedalIcon(int rank) {
       switch (rank) {
-        case 1:
-          return '🥇';
-        case 2:
-          return '🥈';
-        case 3:
-          return '🥉';
-        default:
-          return '$rank';
+        case 1: return '🥇';
+        case 2: return '🥈';
+        case 3: return '🥉';
+        default: return '$rank';
       }
     }
 
@@ -797,12 +791,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: rank == 1 ? color.withOpacity(0.3) : Colors.grey.shade200,
+          color: rank == 1 ? color.withValues(alpha: 0.3) : Colors.grey.shade200,
           width: rank == 1 ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -818,7 +812,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Center(
@@ -832,7 +826,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-
+              
               // Category name
               Expanded(
                 child: Column(
@@ -857,13 +851,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ],
                 ),
               ),
-
+              
               // Percentage
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(20),
@@ -879,9 +870,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
             ],
           ),
-
+          
           const SizedBox(height: 12),
-
+          
           // Progress bar
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -966,7 +957,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             onPressed: () => viewModel.clearFilters(),
             icon: const Icon(Icons.clear_all, size: 16),
             label: const Text('Clear All'),
-            style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.expense,
+            ),
           ),
       ],
     );
@@ -977,14 +970,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       label: Text(label),
       deleteIcon: const Icon(Icons.close, size: 18),
       onDeleted: onDelete,
-      backgroundColor: AppColors.primary.withOpacity(0.1),
-      labelStyle: const TextStyle(color: AppColors.primary, fontSize: 12),
+      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+      labelStyle: const TextStyle(
+        color: AppColors.primary,
+        fontSize: 12,
+      ),
     );
   }
 
   void _showFilterDialog(BuildContext context) {
     final viewModel = context.read<TransactionsViewModel>();
-
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1011,7 +1007,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-
+              
               // Header
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -1032,9 +1028,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ],
                 ),
               ),
-
+              
               const Divider(height: 1),
-
+              
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
@@ -1051,9 +1047,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                       const SizedBox(height: 8),
                       _buildSortOptionsModal(viewModel, setModalState),
-
+                      
                       const SizedBox(height: 24),
-
+                      
                       // Filter by wallet
                       const Text(
                         'Wallet',
@@ -1064,9 +1060,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                       const SizedBox(height: 8),
                       _buildWalletFilterModal(viewModel, setModalState),
-
+                      
                       const SizedBox(height: 24),
-
+                      
                       // Filter by type
                       const Text(
                         'Type',
@@ -1077,9 +1073,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ),
                       const SizedBox(height: 8),
                       _buildTypeFilterModal(viewModel, setModalState),
-
+                      
                       const SizedBox(height: 24),
-
+                      
                       // Filter by category
                       const Text(
                         'Category',
@@ -1094,7 +1090,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
                 ),
               ),
-
+              
               // Apply button
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -1133,58 +1129,27 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildSortOptionsModal(
-    TransactionsViewModel viewModel,
-    StateSetter setModalState,
-  ) {
+  Widget _buildSortOptionsModal(TransactionsViewModel viewModel, StateSetter setModalState) {
     return Column(
       children: [
-        _buildSortOptionModal(
-          viewModel,
-          setModalState,
-          SortBy.dateNewest,
-          'Newest First',
-        ),
-        _buildSortOptionModal(
-          viewModel,
-          setModalState,
-          SortBy.dateOldest,
-          'Oldest First',
-        ),
-        _buildSortOptionModal(
-          viewModel,
-          setModalState,
-          SortBy.amountHighest,
-          'Highest Amount',
-        ),
-        _buildSortOptionModal(
-          viewModel,
-          setModalState,
-          SortBy.amountLowest,
-          'Lowest Amount',
-        ),
-        _buildSortOptionModal(
-          viewModel,
-          setModalState,
-          SortBy.category,
-          'Category',
-        ),
+        _buildSortOptionModal(viewModel, setModalState, SortBy.dateNewest, 'Newest First'),
+        _buildSortOptionModal(viewModel, setModalState, SortBy.dateOldest, 'Oldest First'),
+        _buildSortOptionModal(viewModel, setModalState, SortBy.amountHighest, 'Highest Amount'),
+        _buildSortOptionModal(viewModel, setModalState, SortBy.amountLowest, 'Lowest Amount'),
+        _buildSortOptionModal(viewModel, setModalState, SortBy.category, 'Category'),
       ],
     );
   }
 
-  Widget _buildSortOptionModal(
-    TransactionsViewModel viewModel,
-    StateSetter setModalState,
-    SortBy sortBy,
-    String label,
-  ) {
+  Widget _buildSortOptionModal(TransactionsViewModel viewModel, StateSetter setModalState, SortBy sortBy, String label) {
     return RadioListTile<SortBy>(
       value: sortBy,
+      // ignore: deprecated_member_use
       groupValue: viewModel.sortBy,
       title: Text(label),
       activeColor: AppColors.primary,
-      onChanged: (value) {
+      // ignore: deprecated_member_use
+      onChanged: (SortBy? value) {
         if (value != null) {
           setModalState(() {
             viewModel.setSortBy(value);
@@ -1194,10 +1159,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildWalletFilterModal(
-    TransactionsViewModel viewModel,
-    StateSetter setModalState,
-  ) {
+  Widget _buildWalletFilterModal(TransactionsViewModel viewModel, StateSetter setModalState) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -1221,24 +1183,25 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               });
             },
           );
-        }).toList(),
+        }),
       ],
     );
   }
 
-  Widget _buildTypeFilterModal(
-    TransactionsViewModel viewModel,
-    StateSetter setModalState,
-  ) {
+  Widget _buildTypeFilterModal(TransactionsViewModel viewModel, StateSetter setModalState) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        _buildFilterOptionChipModal('All', viewModel.selectedType == null, () {
-          setModalState(() {
-            viewModel.setTypeFilter(null);
-          });
-        }),
+        _buildFilterOptionChipModal(
+          'All',
+          viewModel.selectedType == null,
+          () {
+            setModalState(() {
+              viewModel.setTypeFilter(null);
+            });
+          },
+        ),
         _buildFilterOptionChipModal(
           'Income',
           viewModel.selectedType == 'credit',
@@ -1261,10 +1224,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildCategoryFilterModal(
-    TransactionsViewModel viewModel,
-    StateSetter setModalState,
-  ) {
+  Widget _buildCategoryFilterModal(TransactionsViewModel viewModel, StateSetter setModalState) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -1288,16 +1248,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               });
             },
           );
-        }).toList(),
+        }),
       ],
     );
   }
 
-  Widget _buildFilterOptionChipModal(
-    String label,
-    bool isSelected,
-    VoidCallback onTap,
-  ) {
+  Widget _buildFilterOptionChipModal(String label, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(

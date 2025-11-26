@@ -71,7 +71,6 @@ class CategoryService {
             .toList();
       }
     } catch (e) {
-      debugPrint('Error loading categories: $e');
       _categories = [];
     }
   }
@@ -85,7 +84,7 @@ class CategoryService {
       );
       await prefs.setString(_categoriesKey, categoriesJson);
     } catch (e) {
-      debugPrint('Error saving categories: $e');
+      // Error saving categories - continue silently
     }
   }
 
@@ -264,7 +263,6 @@ class CategoryService {
       await _saveCategories();
       return true;
     } catch (e) {
-      debugPrint('Error adding category: $e');
       return false;
     }
   }
@@ -285,7 +283,6 @@ class CategoryService {
       await _saveCategories();
       return true;
     } catch (e) {
-      debugPrint('Error updating category: $e');
       return false;
     }
   }
@@ -302,7 +299,6 @@ class CategoryService {
       await _saveCategories();
       return true;
     } catch (e) {
-      debugPrint('Error deleting category: $e');
       return false;
     }
   }
@@ -313,7 +309,7 @@ class CategoryService {
       _categories = _categories.where((c) => c.isDefault).toList();
       await _saveCategories();
     } catch (e) {
-      debugPrint('Error resetting categories: $e');
+      // Error saving categories - continue silently
     }
   }
 

@@ -19,29 +19,17 @@ class _SmsLoadingScreenState extends State<SmsLoadingScreen> {
     
     // Start SMS scan and listen to state changes
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final viewModel = context.read<SmsIntegrationViewModel>();
-      
-      debugPrint('🔍 Loading Screen - Initial state: ${viewModel.state}');
-      
-      // Check if already completed
-      if (viewModel.state == SmsIntegrationState.completed) {
-        debugPrint('✅ Already completed - navigating immediately');
-        _navigateToHome();
+      final viewModel = context.read<SmsIntegrationViewModel>();// Check if already completed
+      if (viewModel.state == SmsIntegrationState.completed) {_navigateToHome();
         return;
-      } else if (viewModel.state == SmsIntegrationState.error) {
-        debugPrint('❌ Already in error state');
-        _showErrorDialog(viewModel.errorMessage ?? 'An error occurred');
+      } else if (viewModel.state == SmsIntegrationState.error) {_showErrorDialog(viewModel.errorMessage ?? 'An error occurred');
         return;
       }
       
-      // Add listener FIRST before starting scan
-      debugPrint('📡 Adding listener for state changes');
-      viewModel.addListener(_onStateChanged);
+      // Add listener FIRST before starting scanviewModel.addListener(_onStateChanged);
       
       // Then start scan if needed
-      if (viewModel.state == SmsIntegrationState.permissionGranted) {
-        debugPrint('🚀 Starting SMS scan...');
-        viewModel.scanAndImportSms();
+      if (viewModel.state == SmsIntegrationState.permissionGranted) {viewModel.scanAndImportSms();
       }
     });
   }
@@ -50,16 +38,10 @@ class _SmsLoadingScreenState extends State<SmsLoadingScreen> {
     final viewModel = context.read<SmsIntegrationViewModel>();
     
     // Only log for terminal states to reduce noise
-    if (viewModel.state == SmsIntegrationState.completed) {
-      debugPrint('🔔 SMS Loading Screen - Listener fired! State: ${viewModel.state}');
-      debugPrint('🎉 STATE IS COMPLETED - STARTING NAVIGATION');
-      // Remove listener before navigating
+    if (viewModel.state == SmsIntegrationState.completed) {// Remove listener before navigating
       viewModel.removeListener(_onStateChanged);
       _navigateToHome();
-    } else if (viewModel.state == SmsIntegrationState.error) {
-      debugPrint('🔔 SMS Loading Screen - Listener fired! State: ${viewModel.state}');
-      debugPrint('❌ STATE IS ERROR');
-      // Remove listener before showing error
+    } else if (viewModel.state == SmsIntegrationState.error) {// Remove listener before showing error
       viewModel.removeListener(_onStateChanged);
       
       // Show error dialog
@@ -70,11 +52,7 @@ class _SmsLoadingScreenState extends State<SmsLoadingScreen> {
   }
 
   void _navigateToHome() {
-    if (!mounted) return;
-    
-    debugPrint('SMS Loading Screen - Navigating to home screen immediately');
-    
-    // Navigate immediately to prevent widget disposal issues
+    if (!mounted) return;// Navigate immediately to prevent widget disposal issues
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         Navigator.pushReplacementNamed(context, AppRoutes.home);
@@ -109,9 +87,7 @@ class _SmsLoadingScreenState extends State<SmsLoadingScreen> {
         child: Consumer<SmsIntegrationViewModel>(
           builder: (context, viewModel, child) {
             // Check for completion in build method as a backup
-            if (viewModel.state == SmsIntegrationState.completed) {
-              debugPrint('🎯 Build detected completed state - scheduling navigation');
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (viewModel.state == SmsIntegrationState.completed) {WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
                   _navigateToHome();
                 }
@@ -279,9 +255,8 @@ class _SmsLoadingScreenState extends State<SmsLoadingScreen> {
     try {
       final viewModel = context.read<SmsIntegrationViewModel>();
       viewModel.removeListener(_onStateChanged);
-      debugPrint('SMS Loading Screen - Listener removed in dispose');
     } catch (e) {
-      debugPrint('SMS Loading Screen - Error removing listener: $e');
+      // Error removing listener - continue silently
     }
     // Don't call super.dispose() on the ViewModel - let Provider handle it
     super.dispose();

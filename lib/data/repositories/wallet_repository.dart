@@ -1,68 +1,127 @@
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/wallet_model.dart';
 
-/// Repository for wallet data access
+/// Firestore repository for wallet data access
+/// Data is scoped to the authenticated user via userId field: wallets/{walletId}
 class WalletRepository {
-  static const String _walletsBoxName = 'wallets';
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  /// Get the current user ID
+  String? get _userId => _auth.currentUser?.uid;
+
+  /// Get the wallets collection reference (top-level collection)
+  CollectionReference get _walletsCollection {
+    return _firestore.collection('wallets');
+  }
   
-  /// Get the wallets box
-  Box get _walletsBox => Hive.box(_walletsBoxName);
-  
-  /// Initialize the wallets box (not needed - opened in main.dart)
+  /// Ensure user is authenticated
+  void _ensureAuthenticated() {
+    if (_userId == null) {
+      throw Exception('User must be authenticated to access wallets');
+    }
+  }
+
+  /// Initialize (no-op for Firestore, but kept for compatibility)
   static Future<void> init() async {
-    // Box is already opened in main.dart
+    // Firestore doesn't need initialization
   }
-  
-  /// Get all wallets
-  List<Wallet> getAllWallets() {
-    return _walletsBox.values
-        .map((e) => Wallet.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
-  
-  /// Get active wallets only
-  List<Wallet> getActiveWallets() {
-    return getAllWallets().where((wallet) => wallet.isActive).toList();
-  }
-  
-  /// Get wallet by ID
-  /// Returns null if wallet not found instead of throwing an exception
-  Wallet? getWalletById(String id) {
+
+  /// Get all wallets for the current user
+  Future<List<Wallet>> getAllWallets() async {
+    _ensureAuthenticated();
     try {
-      final walletData = _walletsBox.get(id);
-      if (walletData == null) return null;
-      return Wallet.fromJson(Map<String, dynamic>.from(walletData as Map));
+      final snapshot = await _walletsCollection
+          .where('userId', isEqualTo: _userId)
+          .get();
+      final wallets = snapshot.docs
+          .map((doc) {
+            try {
+              final data = doc.data() as Map<String, dynamic>;
+              return Wallet.fromJson({
+                'id': doc.id,
+                ...data,
+              });
+            } catch (e) {
+              return null;
+            }
+          })
+          .whereType<Wallet>()
+          .toList();
+      return wallets;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// Get active wallets only
+  Future<List<Wallet>> getActiveWallets() async {
+    final allWallets = await getAllWallets();
+    return allWallets.where((wallet) => wallet.isActive).toList();
+  }
+
+  /// Get wallet by ID
+  Future<Wallet?> getWalletById(String id) async {
+    _ensureAuthenticated();
+    try {
+      final doc = await _walletsCollection.doc(id).get();
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>;
+        // Verify ownership
+        if (data['userId'] == _userId) {
+          return Wallet.fromJson({
+            'id': doc.id,
+            ...data,
+          });
+        }
+      }
+      return null;
     } catch (e) {
       return null;
     }
   }
-  
+
   /// Add a new wallet
   Future<void> addWallet(Wallet wallet) async {
-    await _walletsBox.put(wallet.id, wallet.toJson());
+    _ensureAuthenticated();
+    final userId = _userId!; // Safe to use ! since _ensureAuthenticated() checks this
+    final walletData = wallet.toJson();
+    walletData['userId'] = userId; // Add userId to document
+    await _walletsCollection.doc(wallet.id).set(walletData);
   }
-  
+
   /// Add multiple wallets (for SMS import)
   Future<void> addWallets(List<Wallet> wallets) async {
-    final Map<String, dynamic> walletsMap = {
-      for (var wallet in wallets) wallet.id: wallet.toJson()
-    };
-    await _walletsBox.putAll(walletsMap);
+    _ensureAuthenticated();
+    if (wallets.isEmpty) return;
+
+    final batch = _firestore.batch();
+    for (final wallet in wallets) {
+      final docRef = _walletsCollection.doc(wallet.id);
+      final walletData = wallet.toJson();
+      walletData['userId'] = _userId; // Add userId to document
+      batch.set(docRef, walletData);
+    }
+    await batch.commit();
   }
-  
+
   /// Update wallet
   Future<void> updateWallet(Wallet wallet) async {
-    await _walletsBox.put(wallet.id, wallet.toJson());
+    _ensureAuthenticated();
+    final walletData = wallet.toJson();
+    walletData['userId'] = _userId; // Ensure userId is set
+    await _walletsCollection.doc(wallet.id).update(walletData);
   }
-  
+
   /// Delete wallet
   Future<void> deleteWallet(String id) async {
-    await _walletsBox.delete(id);
+    await _walletsCollection.doc(id).delete();
   }
-  
+
   /// Update wallet balance
   Future<void> updateWalletBalance(String walletId, double newBalance) async {
-    final wallet = getWalletById(walletId);
+    final wallet = await getWalletById(walletId);
     if (wallet != null) {
       final updatedWallet = wallet.copyWith(
         balance: newBalance,
@@ -71,43 +130,71 @@ class WalletRepository {
       await updateWallet(updatedWallet);
     }
   }
-  
+
   /// Get total balance across all active wallets
-  double getTotalBalance() {
-    return getActiveWallets().fold(0.0, (sum, wallet) => sum + wallet.balance);
+  Future<double> getTotalBalance() async {
+    final activeWallets = await getActiveWallets();
+    double total = 0.0;
+    for (final wallet in activeWallets) {
+      total += wallet.balance;
+    }
+    return total;
   }
-  
+
   /// Get total balance in specific currency
-  double getTotalBalanceInCurrency(String currency) {
-    return getActiveWallets()
-        .where((wallet) => wallet.currency == currency)
-        .fold(0.0, (sum, wallet) => sum + wallet.balance);
+  Future<double> getTotalBalanceInCurrency(String currency) async {
+    final activeWallets = await getActiveWallets();
+    double total = 0.0;
+    for (final wallet in activeWallets) {
+      if (wallet.currency == currency) {
+        total += wallet.balance;
+      }
+    }
+    return total;
   }
-  
+
   /// Check if any wallets exist
-  bool hasWallets() {
-    return _walletsBox.isNotEmpty;
+  Future<bool> hasWallets() async {
+    _ensureAuthenticated();
+    final snapshot = await _walletsCollection
+        .where('userId', isEqualTo: _userId)
+        .limit(1)
+        .get();
+    return snapshot.docs.isNotEmpty;
   }
-  
+
   /// Get wallets by type (bank, momo, cash)
-  List<Wallet> getWalletsByType(String type) {
-    return getActiveWallets().where((wallet) => wallet.type == type).toList();
+  Future<List<Wallet>> getWalletsByType(String type) async {
+    final activeWallets = await getActiveWallets();
+    return activeWallets.where((wallet) => wallet.type == type).toList();
   }
-  
+
   /// Get wallets by provider
-  List<Wallet> getWalletsByProvider(String provider) {
-    return getActiveWallets()
+  Future<List<Wallet>> getWalletsByProvider(String provider) async {
+    final activeWallets = await getActiveWallets();
+    return activeWallets
         .where((wallet) => wallet.provider == provider)
         .toList();
   }
-  
-  /// Listen to wallet changes
+
+  /// Listen to wallet changes (real-time updates)
   Stream<List<Wallet>> watchWallets() {
-    return _walletsBox.watch().map((event) => getAllWallets());
+    _ensureAuthenticated();
+    return _walletsCollection
+        .where('userId', isEqualTo: _userId)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs
+          .map((doc) => Wallet.fromJson({
+                'id': doc.id,
+                ...doc.data() as Map<String, dynamic>,
+              }))
+          .toList();
+    });
   }
-  
-  /// Close the box
+
+  /// Close (no-op for Firestore, but kept for compatibility)
   Future<void> close() async {
-    await _walletsBox.close();
+    // Firestore doesn't need closing
   }
 }

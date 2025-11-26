@@ -1,105 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../data/services/backup_service.dart';
+import '../viewmodels/backup_viewmodel.dart';
 
-class BackupScreen extends StatefulWidget {
+class BackupScreen extends StatelessWidget {
   const BackupScreen({super.key});
 
-  @override
-  State<BackupScreen> createState() => _BackupScreenState();
-}
-
-class _BackupScreenState extends State<BackupScreen> {
-  final BackupService _backupService = BackupService();
-  bool _isLoading = false;
-  Map<String, dynamic>? _backupInfo;
-  Map<String, dynamic>? _storageQuota;
-  BackupFrequency _selectedFrequency = BackupFrequency.monthly;
-
-  @override
-  void initState() {
-    super.initState();
-    _initialize();
-  }
-
-  Future<void> _initialize() async {
-    setState(() => _isLoading = true);
-    try {
-      await _backupService.initialize();
-      _selectedFrequency = _backupService.getBackupFrequency();
-      if (_backupService.isSignedIn) {
-        await _loadBackupInfo();
-      }
-    } catch (e) {
-      debugPrint('Error initializing backup: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _loadBackupInfo() async {
-    try {
-      final info = await _backupService.getBackupInfo();
-      final quota = await _backupService.getStorageQuota();
-      setState(() {
-        _backupInfo = info;
-        _storageQuota = quota;
-      });
-    } catch (e) {
-      debugPrint('Error loading backup info: $e');
-    }
-  }
-
-  Future<void> _signIn() async {
-    setState(() => _isLoading = true);
-    try {
-      final account = await _backupService.signIn();
-      if (account != null) {
-        _showSnackBar('Signed in as ${account.email}', isError: false);
-        await _loadBackupInfo();
-      } else {
-        _showSnackBar('Sign-in cancelled');
-      }
-    } catch (e) {
-      _showSnackBar('Failed to sign in: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _switchAccount() async {
-    setState(() => _isLoading = true);
-    try {
-      final account = await _backupService.switchAccount();
-      if (account != null) {
-        _showSnackBar('Switched to ${account.email}', isError: false);
-        await _loadBackupInfo();
-      } else {
-        _showSnackBar('Account switch cancelled');
-      }
-    } catch (e) {
-      _showSnackBar('Failed to switch account: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _createBackup() async {
-    setState(() => _isLoading = true);
-    try {
-      await _backupService.backupData();
-      await _loadBackupInfo();
-      _showSnackBar('Backup created successfully!', isError: false);
-    } catch (e) {
-      _showSnackBar('Backup failed: $e');
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _restoreBackup() async {
+  Future<void> _restoreBackup(BuildContext context, BackupViewModel viewModel) async {
     final confirm = await _showConfirmDialog(
+      context: context,
       title: 'Restore Backup',
       message: 'This will overwrite all your current data and refresh the app. Continue?',
       isDangerous: true,
@@ -107,26 +19,20 @@ class _BackupScreenState extends State<BackupScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
-    try {
-      await _backupService.restoreData();
-      if (mounted) {
-        _showSnackBar('Restore successful! Data refreshed.', isError: false);
+    final success = await viewModel.restoreBackup();
+    if (context.mounted) {
+      if (success) {
+        _showSnackBar(context, 'Restore successful! Data refreshed.', isError: false);
         Navigator.of(context).pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        _showSnackBar('Restore failed: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
+      } else {
+        _showSnackBar(context, 'Restore failed: ${viewModel.errorMessage ?? "Unknown error"}');
       }
     }
   }
 
-  Future<void> _deleteBackup() async {
+  Future<void> _deleteBackup(BuildContext context, BackupViewModel viewModel) async {
     final confirm = await _showConfirmDialog(
+      context: context,
       title: 'Delete Backup',
       message: 'This will permanently delete your backup from Google Drive. This action cannot be undone. Continue?',
       isDangerous: true,
@@ -134,38 +40,31 @@ class _BackupScreenState extends State<BackupScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
-    try {
-      await _backupService.deleteBackup();
-      if (mounted) {
-        setState(() => _backupInfo = null);
-        _showSnackBar('Backup deleted successfully', isError: false);
-      }
-    } catch (e) {
-      if (mounted) {
-        _showSnackBar('Failed to delete backup: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
+    final success = await viewModel.deleteBackup();
+    if (context.mounted) {
+      if (success) {
+        _showSnackBar(context, 'Backup deleted successfully', isError: false);
+      } else {
+        _showSnackBar(context, 'Failed to delete backup: ${viewModel.errorMessage ?? "Unknown error"}');
       }
     }
   }
 
-  Future<void> _onFrequencyChanged(BackupFrequency? frequency) async {
+  Future<void> _onFrequencyChanged(BuildContext context, BackupViewModel viewModel, BackupFrequency? frequency) async {
     if (frequency == null) return;
     
-    setState(() => _selectedFrequency = frequency);
-    await _backupService.setBackupFrequency(frequency);
-    
-    if (frequency == BackupFrequency.off) {
-      _showSnackBar('Automatic backups turned off', isError: false);
-    } else {
-      _showSnackBar('Backup frequency set to ${frequency.label}', isError: false);
+    await viewModel.setFrequency(frequency);
+    if (context.mounted) {
+      if (frequency == BackupFrequency.off) {
+        _showSnackBar(context, 'Automatic backups turned off', isError: false);
+      } else {
+        _showSnackBar(context, 'Backup frequency set to ${frequency.label}', isError: false);
+      }
     }
   }
 
   Future<bool?> _showConfirmDialog({
+    required BuildContext context,
     required String title,
     required String message,
     bool isDangerous = false,
@@ -192,7 +91,7 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  void _showSnackBar(String message, {bool isError = true}) {
+  void _showSnackBar(BuildContext context, String message, {bool isError = true}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -204,148 +103,152 @@ class _BackupScreenState extends State<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isSignedIn = _backupService.isSignedIn;
+    return Consumer<BackupViewModel>(
+      builder: (context, viewModel, child) {
+        final theme = Theme.of(context);
+        final isSignedIn = viewModel.isSignedIn;
 
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Backup & Restore'),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isSignedIn) ...[
-                    _buildSignInCard(theme),
-                  ] else ...[
-                    // Info card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: AppColors.primary,
-                            size: 22,
+        return Scaffold(
+          backgroundColor: Colors.grey[50],
+          appBar: AppBar(
+            title: const Text('Backup & Restore'),
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+          ),
+          body: viewModel.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!isSignedIn) ...[
+                        _buildSignInCard(context, viewModel, theme),
+                      ] else ...[
+                        // Info card
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Your data is backed up to Google Drive and can be restored on any device.',
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontSize: 13,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Your data is backed up to Google Drive and can be restored on any device.',
+                                  style: TextStyle(
+                                    color: Colors.grey[700],
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Account info at the top
+                        _buildGoogleAccountCard(context, viewModel),
+                        const SizedBox(height: 24),
+
+                        // Last Backup Info
+                        if (viewModel.backupInfo != null) ...[
+                          _buildBackupInfoSection(context, viewModel, theme),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Back up button
+                        _buildBackupButton(context, viewModel),
+                        const SizedBox(height: 24),
+
+                        // Google Storage section
+                        Text(
+                          'Storage',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildManageStorageLink(context, viewModel, theme),
+                        const SizedBox(height: 24),
+
+                        // Settings section
+                        Text(
+                          'Settings',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildAutomaticBackupsTile(context, viewModel),
+                        const SizedBox(height: 32),
+
+                        // Restore button (if backup exists)
+                        if (viewModel.backupInfo != null) ...[
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              onPressed: () => _restoreBackup(context, viewModel),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                side: BorderSide(color: AppColors.primary, width: 1.5),
+                                foregroundColor: AppColors.primary,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
+                              child: const Text(
+                                'Restore Backup',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              onPressed: () => _deleteBackup(context, viewModel),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                side: BorderSide(color: Colors.red, width: 1.5),
+                                foregroundColor: Colors.red,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                              ),
+                              child: const Text(
+                                'Delete Backup',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Account info at the top
-                    _buildGoogleAccountCard(),
-                    const SizedBox(height: 24),
-
-                    // Last Backup Info
-                    if (_backupInfo != null) ...[
-                      _buildBackupInfoSection(theme),
-                      const SizedBox(height: 16),
+                      ],
                     ],
-
-                    // Back up button
-                    _buildBackupButton(),
-                    const SizedBox(height: 24),
-
-                    // Google Storage section
-                    Text(
-                      'Storage',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildManageStorageLink(theme),
-                    const SizedBox(height: 24),
-
-                    // Settings section
-                    Text(
-                      'Settings',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildAutomaticBackupsTile(),
-                    const SizedBox(height: 32),
-
-                    // Restore button (if backup exists)
-                    if (_backupInfo != null) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: _restoreBackup,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: BorderSide(color: AppColors.primary, width: 1.5),
-                            foregroundColor: AppColors.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                          ),
-                          child: const Text(
-                            'Restore Backup',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: _deleteBackup,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: BorderSide(color: Colors.red, width: 1.5),
-                            foregroundColor: Colors.red,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                          ),
-                          child: const Text(
-                            'Delete Backup',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
-              ),
-            ),
+                  ),
+                ),
+        );
+      },
     );
   }
 
-  Widget _buildSignInCard(ThemeData theme) {
+  Widget _buildSignInCard(BuildContext context, BackupViewModel viewModel, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -375,7 +278,16 @@ class _BackupScreenState extends State<BackupScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _signIn,
+              onPressed: () async {
+                final success = await viewModel.signIn();
+                if (context.mounted) {
+                  if (success) {
+                    _showSnackBar(context, 'Signed in as ${viewModel.currentUser?.email ?? "user"}', isError: false);
+                  } else {
+                    _showSnackBar(context, viewModel.errorMessage ?? 'Sign-in cancelled');
+                  }
+                }
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -392,11 +304,15 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildBackupInfoSection(ThemeData theme) {
-    final lastBackup = _backupService.getLastBackupTime();
-    final size = _backupInfo!['size'] as String?;
+  Widget _buildBackupInfoSection(BuildContext context, BackupViewModel viewModel, ThemeData theme) {
+    final size = viewModel.backupInfo!['size'] as String?;
 
-    return Container(
+    return FutureBuilder<DateTime?>(
+      future: BackupService().getLastBackupTime(),
+      builder: (context, snapshot) {
+        final lastBackup = snapshot.data;
+        
+        return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -411,7 +327,7 @@ class _BackupScreenState extends State<BackupScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -449,6 +365,8 @@ class _BackupScreenState extends State<BackupScreen> {
           ],
         ],
       ),
+        );
+      },
     );
   }
 
@@ -475,11 +393,28 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildBackupButton() {
+  Widget _buildBackupButton(BuildContext context, BackupViewModel viewModel) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _createBackup,
+        onPressed: () async {
+          final success = await viewModel.createBackup();
+          if (context.mounted) {
+            if (success) {
+              _showSnackBar(context, 'Backup created successfully!', isError: false);
+            } else {
+              final errorString = viewModel.errorMessage ?? '';
+              if (errorString.contains('403') && errorString.contains('Google Drive API')) {
+                _showGoogleDriveApiDialog(context);
+              } else {
+                final truncatedError = errorString.length > 100 
+                    ? '${errorString.substring(0, 100)}...' 
+                    : errorString;
+                _showSnackBar(context, 'Backup failed: $truncatedError');
+              }
+            }
+          }
+        },
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
@@ -500,17 +435,17 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildManageStorageLink(ThemeData theme) {
-    if (_storageQuota == null) {
+  Widget _buildManageStorageLink(BuildContext context, BackupViewModel viewModel, ThemeData theme) {
+    if (viewModel.storageQuota == null) {
       return const SizedBox.shrink();
     }
 
-    final used = _storageQuota!['usageFormatted'] as String;
-    final total = _storageQuota!['limitFormatted'] as String;
-    final percentUsed = double.tryParse(_storageQuota!['percentUsed'] as String) ?? 0;
+    final used = viewModel.storageQuota!['usageFormatted'] as String;
+    final total = viewModel.storageQuota!['limitFormatted'] as String;
+    final percentUsed = double.tryParse(viewModel.storageQuota!['percentUsed'] as String) ?? 0;
     
     return InkWell(
-      onTap: () => _backupService.openManageStorage(),
+      onTap: () => BackupService().openManageStorage(),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -581,8 +516,8 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildGoogleAccountCard() {
-    final email = _backupService.currentUser?.email ?? '';
+  Widget _buildGoogleAccountCard(BuildContext context, BackupViewModel viewModel) {
+    final email = viewModel.currentUser?.email ?? '';
     
     return Container(
       padding: const EdgeInsets.all(16),
@@ -630,7 +565,16 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
           ),
           TextButton(
-            onPressed: _switchAccount,
+            onPressed: () async {
+              final success = await viewModel.switchAccount();
+              if (context.mounted) {
+                if (success) {
+                  _showSnackBar(context, 'Switched to ${viewModel.currentUser?.email ?? "account"}', isError: false);
+                } else {
+                  _showSnackBar(context, viewModel.errorMessage ?? 'Account switch cancelled');
+                }
+              }
+            },
             style: TextButton.styleFrom(
               foregroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -648,11 +592,9 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildGoogleAccountTile() {
-    final email = _backupService.currentUser?.email ?? '';
-    
+  Widget _buildAutomaticBackupsTile(BuildContext context, BackupViewModel viewModel) {
     return InkWell(
-      onTap: _switchAccount,
+      onTap: () => _showAutomaticBackupsModal(context, viewModel),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -663,22 +605,9 @@ class _BackupScreenState extends State<BackupScreen> {
         ),
         child: Row(
           children: [
-            CircleAvatar(
-              backgroundColor: AppColors.primary,
-              radius: 20,
-              child: Text(
-                email.isNotEmpty ? email[0].toUpperCase() : 'U',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Text(
-                email,
+                viewModel.selectedFrequency.label,
                 style: const TextStyle(
                   fontSize: 16,
                   color: Colors.black87,
@@ -692,36 +621,7 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _buildAutomaticBackupsTile() {
-    return InkWell(
-      onTap: _showAutomaticBackupsModal,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey[200]!),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                _selectedFrequency.label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.black87,
-                ),
-              ),
-            ),
-            Icon(Icons.chevron_right, color: Colors.grey[400], size: 22),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAutomaticBackupsModal() {
+  void _showAutomaticBackupsModal(BuildContext context, BackupViewModel viewModel) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -746,16 +646,84 @@ class _BackupScreenState extends State<BackupScreen> {
               return RadioListTile<BackupFrequency>(
                 title: Text(frequency.label),
                 value: frequency,
-                groupValue: _selectedFrequency,
-                onChanged: (value) {
-                  _onFrequencyChanged(value);
-                  Navigator.pop(context);
-                },
+                // ignore: deprecated_member_use
+                groupValue: viewModel.selectedFrequency,
                 activeColor: AppColors.primary,
+                // ignore: deprecated_member_use
+                onChanged: (BackupFrequency? value) {
+                  if (value != null) {
+                    _onFrequencyChanged(context, viewModel, value);
+                    Navigator.pop(context);
+                  }
+                },
               );
             }),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showGoogleDriveApiDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.info_outline, color: AppColors.primary),
+            SizedBox(width: 8),
+            Expanded(child: Text('Google Drive API Required')),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'The Google Drive API needs to be enabled for your project to use backup features.',
+                style: TextStyle(fontSize: 14),
+              ),
+              SizedBox(height: 16),
+              Text(
+                'To enable it:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              SizedBox(height: 8),
+              Text('1. Go to Google Cloud Console', style: TextStyle(fontSize: 13)),
+              Text('2. Select your project', style: TextStyle(fontSize: 13)),
+              Text('3. Enable the Google Drive API', style: TextStyle(fontSize: 13)),
+              Text('4. Wait a few minutes for it to activate', style: TextStyle(fontSize: 13)),
+              Text('5. Try backing up again', style: TextStyle(fontSize: 13)),
+              SizedBox(height: 16),
+              Text(
+                'Note: This is a one-time setup. After enabling, backups will work automatically.',
+                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              // Open the Google Cloud Console link
+              final url = Uri.parse('https://console.developers.google.com/apis/library/drive.googleapis.com');
+              if (await canLaunchUrl(url)) {
+                await launchUrl(url, mode: LaunchMode.externalApplication);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Open Setup Guide'),
+          ),
+        ],
       ),
     );
   }

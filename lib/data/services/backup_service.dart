@@ -1,14 +1,15 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:archive/archive_io.dart';
-import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'notification_service.dart';
 
 enum BackupFrequency {
   off('Off'),
@@ -38,7 +39,7 @@ class BackupService {
     try {
       _currentUser = await _googleSignIn.signInSilently();
     } catch (e) {
-      debugPrint('Error during silent sign-in: $e');
+      // Silent sign-in failed - user will need to sign in manually
     }
   }
 
@@ -48,7 +49,6 @@ class BackupService {
       _currentUser = await _googleSignIn.signIn();
       return _currentUser;
     } catch (e) {
-      debugPrint('Error signing in: $e');
       return null;
     }
   }
@@ -59,7 +59,7 @@ class BackupService {
       await _googleSignIn.disconnect();
       _currentUser = null;
     } catch (e) {
-      debugPrint('Error signing out: $e');
+      // Error signing out - continue silently
     }
   }
 
@@ -70,15 +70,14 @@ class BackupService {
       _currentUser = await _googleSignIn.signIn();
       return _currentUser;
     } catch (e) {
-      debugPrint('Error switching account: $e');
       return null;
     }
   }
 
   /// Get current backup frequency setting
-  BackupFrequency getBackupFrequency() {
-    final settingsBox = Hive.box('settings');
-    final frequencyString = settingsBox.get('backup_frequency', defaultValue: 'monthly') as String;
+  Future<BackupFrequency> getBackupFrequency() async {
+    final prefs = await SharedPreferences.getInstance();
+    final frequencyString = prefs.getString('backup_frequency') ?? 'monthly';
     return BackupFrequency.values.firstWhere(
       (e) => e.name == frequencyString,
       orElse: () => BackupFrequency.monthly,
@@ -87,32 +86,31 @@ class BackupService {
 
   /// Set backup frequency
   Future<void> setBackupFrequency(BackupFrequency frequency) async {
-    final settingsBox = Hive.box('settings');
-    await settingsBox.put('backup_frequency', frequency.name);
-    debugPrint('Backup frequency set to: ${frequency.label}');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('backup_frequency', frequency.name);
   }
 
   /// Get last backup timestamp
-  DateTime? getLastBackupTime() {
-    final settingsBox = Hive.box('settings');
-    final timestamp = settingsBox.get('last_backup_time') as int?;
+  Future<DateTime?> getLastBackupTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    final timestamp = prefs.getInt('last_backup_time');
     return timestamp != null ? DateTime.fromMillisecondsSinceEpoch(timestamp) : null;
   }
 
   /// Update last backup timestamp
   Future<void> _updateLastBackupTime() async {
-    final settingsBox = Hive.box('settings');
-    await settingsBox.put('last_backup_time', DateTime.now().millisecondsSinceEpoch);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('last_backup_time', DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Check if automatic backup is due based on frequency setting
-  bool isBackupDue() {
-    final frequency = getBackupFrequency();
+  Future<bool> isBackupDue() async {
+    final frequency = await getBackupFrequency();
     if (frequency == BackupFrequency.off || frequency == BackupFrequency.manual) {
       return false;
     }
 
-    final lastBackup = getLastBackupTime();
+    final lastBackup = await getLastBackupTime();
     if (lastBackup == null) return true; // Never backed up
 
     final now = DateTime.now();
@@ -138,11 +136,18 @@ class BackupService {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        debugPrint('Could not launch $url');
       }
     } catch (e) {
-      debugPrint('Error opening storage management: $e');
+      // Error launching URL - continue silently
     }
+  }
+
+  /// Format storage size in human-readable format
+  String _formatStorageSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
   /// Get Google Drive storage quota information
@@ -174,20 +179,13 @@ class BackupService {
         'percentUsed': limit > 0 ? (usage / limit * 100).toStringAsFixed(0) : '0',
       };
     } catch (e) {
-      debugPrint('Error getting storage quota: $e');
       return null;
     }
   }
 
-  /// Format storage size in human-readable format
-  String _formatStorageSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-  }
-
   /// CREATE BACKUP (Upload to Google Drive)
+  /// NOTE: This needs to be updated to backup Firestore data instead of Hive boxes
+  /// For now, this only backs up settings (SharedPreferences)
   Future<void> backupData() async {
     if (_currentUser == null) {
       throw Exception('Not signed in to Google Drive');
@@ -202,7 +200,7 @@ class BackupService {
 
       final driveApi = drive.DriveApi(httpClient);
 
-      // Get Hive directory
+      // Get app directory
       final appDir = await getApplicationDocumentsDirectory();
       
       // Create a timestamped backup file
@@ -213,27 +211,31 @@ class BackupService {
       final encoder = ZipFileEncoder();
       encoder.create(zipPath);
       
-      // Add all .hive files (excluding .lock files)
-      final files = appDir.listSync();
-      int fileCount = 0;
+      // TODO: Export Firestore data (wallets, transactions, budgets) to JSON
+      // For now, we only backup settings which are in SharedPreferences
+      // Firestore data is already backed up in the cloud, but we can export it for offline backup
       
-      for (var file in files) {
-        if (file is File && file.path.endsWith('.hive')) {
-          encoder.addFile(file);
-          fileCount++;
-          debugPrint('Added to backup: ${path.basename(file.path)}');
+      // Export SharedPreferences settings
+      final prefs = await SharedPreferences.getInstance();
+      final settingsData = <String, dynamic>{};
+      final keys = prefs.getKeys();
+      for (final key in keys) {
+        final value = prefs.get(key);
+        if (value != null) {
+          settingsData[key] = value;
         }
       }
       
+      // Write settings to a JSON file
+      final settingsFile = File(path.join(appDir.path, 'settings.json'));
+      await settingsFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(settingsData),
+      );
+      encoder.addFile(settingsFile);
+      
       encoder.close();
       
-      if (fileCount == 0) {
-        throw Exception('No Hive database files found to backup');
-      }
-
       final zipFile = File(zipPath);
-      final fileSizeKB = (zipFile.lengthSync() / 1024).toStringAsFixed(2);
-      debugPrint('Backup file created: $fileSizeKB KB, $fileCount databases');
 
       // Update last backup timestamp
       await _updateLastBackupTime();
@@ -256,7 +258,6 @@ class BackupService {
           fileId,
           uploadMedia: drive.Media(zipFile.openRead(), zipFile.lengthSync()),
         );
-        debugPrint('Backup updated successfully');
       } else {
         // Create new file
         driveFile.parents = ['appDataFolder']; // Hidden folder
@@ -264,16 +265,43 @@ class BackupService {
           driveFile,
           uploadMedia: drive.Media(zipFile.openRead(), zipFile.lengthSync()),
         );
-        debugPrint('Backup created successfully');
       }
       
       // Cleanup local zip
       if (zipFile.existsSync()) {
         zipFile.deleteSync();
       }
+      
+      // Notify success
+      await NotificationService().notifyBackupSuccess();
     } catch (e) {
-      debugPrint('Error during backup: $e');
+      
+      // Provide user-friendly error message
+      String errorMessage = _getUserFriendlyErrorMessage(e.toString());
+      await NotificationService().notifyBackupFailure(errorMessage);
       rethrow;
+    }
+  }
+
+  /// Get user-friendly error message from exception
+  String _getUserFriendlyErrorMessage(String error) {
+    if (error.contains('403') && error.contains('Google Drive API')) {
+      return 'Google Drive API is not enabled. Please enable it in Google Cloud Console:\n\n'
+          '1. Go to: https://console.developers.google.com/apis/library/drive.googleapis.com\n'
+          '2. Select your project\n'
+          '3. Click "Enable"\n'
+          '4. Wait a few minutes, then try again';
+    } else if (error.contains('403')) {
+      return 'Permission denied. Please check:\n\n'
+          '1. Google Drive API is enabled\n'
+          '2. You are signed in with the correct account\n'
+          '3. You have granted necessary permissions';
+    } else if (error.contains('network') || error.contains('timeout')) {
+      return 'Network error. Please check your internet connection and try again.';
+    } else if (error.contains('401') || error.contains('unauthorized')) {
+      return 'Authentication failed. Please sign in again to Google Drive.';
+    } else {
+      return 'Backup failed: ${error.length > 100 ? '${error.substring(0, 100)}...' : error}';
     }
   }
 
@@ -302,7 +330,6 @@ class BackupService {
       }
 
       final fileId = fileList.files!.first.id!;
-      debugPrint('Found backup file with ID: $fileId');
 
       // Download the file
       final drive.Media media = await driveApi.files.get(
@@ -321,24 +348,36 @@ class BackupService {
       }
       
       await saveFile.writeAsBytes(dataStore);
-      debugPrint('Backup downloaded: ${(saveFile.lengthSync() / 1024).toStringAsFixed(2)} KB');
 
-      // CRITICAL: Close all Hive boxes before overwriting
-      await Hive.close();
-      debugPrint('Closed all Hive boxes');
-
-      // Unzip and overwrite
+      // Unzip and restore
       final bytes = saveFile.readAsBytesSync();
       final archive = ZipDecoder().decodeBytes(bytes);
 
-      int restoredCount = 0;
       for (var file in archive) {
-        if (file.isFile && file.name.endsWith('.hive')) {
-          final outputPath = path.join(appDir.path, file.name);
-          final outputFile = File(outputPath);
-          outputFile.writeAsBytesSync(file.content as List<int>);
-          restoredCount++;
-          debugPrint('Restored: ${file.name}');
+        if (file.isFile && file.name.endsWith('.json')) {
+          // Restore settings from JSON
+          if (file.name == 'settings.json') {
+            final jsonContent = utf8.decode(file.content as List<int>);
+            final settingsData = jsonDecode(jsonContent) as Map<String, dynamic>;
+            final prefs = await SharedPreferences.getInstance();
+            
+            for (final entry in settingsData.entries) {
+              final key = entry.key;
+              final value = entry.value;
+              
+              if (value is bool) {
+                await prefs.setBool(key, value);
+              } else if (value is int) {
+                await prefs.setInt(key, value);
+              } else if (value is double) {
+                await prefs.setDouble(key, value);
+              } else if (value is String) {
+                await prefs.setString(key, value);
+              } else if (value is List) {
+                await prefs.setStringList(key, value.cast<String>());
+              }
+            }
+          }
         }
       }
       
@@ -347,53 +386,14 @@ class BackupService {
         saveFile.deleteSync();
       }
       
-      debugPrint('Restore complete: $restoredCount databases restored');
       
-      // Reopen Hive boxes to refresh the app
-      await reopenHiveBoxes();
-      debugPrint('Reopened all Hive boxes - app refreshed');
+      // TODO: Restore Firestore data if exported in backup
+      // For now, Firestore data is already in the cloud and will sync automatically
     } catch (e) {
-      debugPrint('Error during restore: $e');
       rethrow;
     }
   }
   
-  /// Check if a backup exists on Google Drive
-  Future<bool> hasBackup() async {
-    if (_currentUser == null) return false;
-    
-    try {
-      final info = await getBackupInfo();
-      return info != null && info['exists'] == true;
-    } catch (e) {
-      debugPrint('Error checking for backup: $e');
-      return false;
-    }
-  }
-
-  /// Reopen all Hive boxes after restore
-  Future<void> reopenHiveBoxes() async {
-    try {
-      debugPrint('Opening wallets box...');
-      await Hive.openBox('wallets');
-      debugPrint('Opening transactions box...');
-      await Hive.openBox('transactions');
-      debugPrint('Opening budgets box...');
-      await Hive.openBox('budgets');
-      debugPrint('Opening settings box...');
-      await Hive.openBox('settings');
-      
-      // Verify boxes were opened successfully
-      debugPrint('✅ Wallets: ${Hive.box('wallets').length} items');
-      debugPrint('✅ Transactions: ${Hive.box('transactions').length} items');
-      debugPrint('✅ Budgets: ${Hive.box('budgets').length} items');
-      debugPrint('✅ Settings: ${Hive.box('settings').length} items');
-    } catch (e) {
-      debugPrint('Error reopening Hive boxes: $e');
-      rethrow;
-    }
-  }
-
   /// Get backup info from Google Drive
   Future<Map<String, dynamic>?> getBackupInfo() async {
     if (_currentUser == null) return null;
@@ -422,9 +422,29 @@ class BackupService {
         'description': file.description,
       };
     } catch (e) {
-      debugPrint('Error getting backup info: $e');
       return null;
     }
+  }
+
+  /// Check if a backup exists on Google Drive
+  Future<bool> hasBackup() async {
+    if (_currentUser == null) return false;
+    
+    try {
+      final info = await getBackupInfo();
+      return info != null && info['exists'] == true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Reopen all Hive boxes after restore
+  /// NOTE: This method is deprecated since we're using Firestore now
+  /// Settings are restored via SharedPreferences
+  @Deprecated('No longer needed - using Firestore and SharedPreferences')
+  Future<void> reopenHiveBoxes() async {
+    // No-op: Settings are restored via SharedPreferences
+    // Firestore data syncs automatically
   }
 
   /// Delete backup from Google Drive
@@ -449,10 +469,8 @@ class BackupService {
       if (fileList.files != null && fileList.files!.isNotEmpty) {
         final fileId = fileList.files!.first.id!;
         await driveApi.files.delete(fileId);
-        debugPrint('Backup deleted successfully');
       }
     } catch (e) {
-      debugPrint('Error deleting backup: $e');
       rethrow;
     }
   }

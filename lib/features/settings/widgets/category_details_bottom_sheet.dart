@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../data/models/category_model.dart';
-import '../../../../data/services/category_service.dart';
 import 'stat_card.dart';
 
 class CategoryDetailsBottomSheet extends StatelessWidget {
@@ -53,7 +52,7 @@ class CategoryDetailsBottomSheet extends StatelessWidget {
                         width: 60,
                         height: 60,
                         decoration: BoxDecoration(
-                          color: category.color.withOpacity(0.15),
+                          color: category.color.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Icon(

@@ -50,9 +50,6 @@ class OnboardingPage extends StatelessWidget {
           Text(
             onboardingData.title,
             style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -65,9 +62,6 @@ class OnboardingPage extends StatelessWidget {
           Text(
             onboardingData.description,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.5,
-            ),
                   color: AppColors.textSecondary,
                   height: 1.5,
                 ),

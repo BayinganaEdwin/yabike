@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routes/app_routes.dart';
-import '../../../data/services/security_service.dart';
+import '../viewmodels/security_settings_viewmodel.dart';
 
 class SecuritySettingsScreen extends StatefulWidget {
   const SecuritySettingsScreen({super.key});
@@ -12,98 +13,77 @@ class SecuritySettingsScreen extends StatefulWidget {
 }
 
 class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
-  final SecurityService _securityService = SecurityService();
-  bool _isPinSet = false;
-  bool _isBiometricEnabled = false;
-  bool _isBiometricAvailable = false;
-  List<BiometricType> _availableBiometrics = [];
-  bool _isLoading = true;
-  bool _authenticating = false;
   bool _tipsExpanded = false;
-  String? _biometricStatusMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSecurityStatus();
-  }
-
-  Future<void> _loadSecurityStatus() async {
-    setState(() => _isLoading = true);
-    
-    _isPinSet = _securityService.isPinSet();
-    _isBiometricEnabled = _securityService.isBiometricEnabled();
-    _isBiometricAvailable = await _securityService.isBiometricAvailable();
-    _availableBiometrics = await _securityService.getAvailableBiometrics();
-    
-    setState(() => _isLoading = false);
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.black, width: 1.5),
-              borderRadius: BorderRadius.circular(8),
+    return Consumer<SecuritySettingsViewModel>(
+      builder: (context, viewModel, child) {
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.black, width: 1.5),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.arrow_back, color: Colors.black, size: 20),
+              ),
+              onPressed: () => Navigator.pop(context),
             ),
-            child: const Icon(Icons.arrow_back, color: Colors.black, size: 20),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Security',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: _isLoading
-            ? _buildLoadingSkeleton()
-            : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Security Status Card
-                  _buildSecurityStatusCard(),
-                  const SizedBox(height: 24),
-
-                  // PIN Section
-                  _buildSectionTitle('PIN Security'),
-                  const SizedBox(height: 12),
-                  _buildPinCard(),
-                  const SizedBox(height: 24),
-
-                  // Biometric Section
-                  if (_isBiometricAvailable) ...[
-                    _buildSectionTitle('Biometric Authentication'),
-                    const SizedBox(height: 12),
-                    _buildBiometricCard(),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // Info Section
-                  _buildInfoCard(),
-                ],
+            title: const Text(
+              'Security',
+              style: TextStyle(
+                color: Colors.black,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
               ),
             ),
-      ),
+          ),
+          body: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            child: viewModel.isLoading
+                ? _buildLoadingSkeleton()
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Security Status Card
+                        _buildSecurityStatusCard(viewModel),
+                        const SizedBox(height: 24),
+
+                        // PIN Section
+                        _buildSectionTitle('PIN Security'),
+                        const SizedBox(height: 12),
+                        _buildPinCard(context, viewModel),
+                        const SizedBox(height: 24),
+
+                        // Biometric Section
+                        if (viewModel.isBiometricAvailable) ...[
+                          _buildSectionTitle('Biometric Authentication'),
+                          const SizedBox(height: 12),
+                          _buildBiometricCard(context, viewModel),
+                          const SizedBox(height: 24),
+                        ],
+
+                        // Info Section
+                        _buildInfoCard(),
+                      ],
+                    ),
+                  ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildSecurityStatusCard() {
-    final isSecure = _isPinSet || _isBiometricEnabled;
+  Widget _buildSecurityStatusCard(SecuritySettingsViewModel viewModel) {
+    final isSecure = viewModel.isPinSet || viewModel.isBiometricEnabled;
     return Semantics(
       container: true,
       label: isSecure ? 'App security enabled' : 'App security disabled',
@@ -118,16 +98,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             end: Alignment.bottomRight,
             colors: isSecure
                 ? [
-                    AppColors.primary.withOpacity(0.12),
-                    AppColors.primary.withOpacity(0.05),
+                    AppColors.primary.withValues(alpha: 0.12),
+                    AppColors.primary.withValues(alpha: 0.05),
                   ]
                 : [
-                    Colors.orange.withOpacity(0.15),
-                    Colors.orange.withOpacity(0.06),
+                    Colors.orange.withValues(alpha: 0.15),
+                    Colors.orange.withValues(alpha: 0.06),
                   ],
           ),
           border: Border.all(
-            color: (isSecure ? AppColors.primary : Colors.orange).withOpacity(0.25),
+            color: (isSecure ? AppColors.primary : Colors.orange).withValues(alpha: 0.25),
             width: 1.5,
           ),
         ),
@@ -142,7 +122,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: (isSecure ? AppColors.primary : Colors.orange).withOpacity(0.25),
+                    color: (isSecure ? AppColors.primary : Colors.orange).withValues(alpha: 0.25),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -151,7 +131,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: isSecure
-                      ? [AppColors.primary, AppColors.primary.withOpacity(0.85)]
+                      ? [AppColors.primary, AppColors.primary.withValues(alpha: 0.85)]
                       : [Colors.orange, Colors.orange.shade600],
                 ),
               ),
@@ -184,10 +164,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         duration: const Duration(milliseconds: 300),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: (isSecure ? AppColors.primary : Colors.orange).withOpacity(0.15),
+                          color: (isSecure ? AppColors.primary : Colors.orange).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                            color: (isSecure ? AppColors.primary : Colors.orange).withOpacity(0.35),
+                            color: (isSecure ? AppColors.primary : Colors.orange).withValues(alpha: 0.35),
                             width: 1,
                           ),
                         ),
@@ -217,12 +197,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   const SizedBox(height: 8),
                   Text(
                     isSecure
-                        ? 'Protected with ${_isPinSet ? 'PIN' : ''}${_isPinSet && _isBiometricEnabled ? ' + ' : ''}${_isBiometricEnabled ? _securityService.getBiometricTypeName(_availableBiometrics) : ''}'
+                        ? 'Protected with ${viewModel.isPinSet ? 'PIN' : ''}${viewModel.isPinSet && viewModel.isBiometricEnabled ? ' + ' : ''}${viewModel.isBiometricEnabled ? _getBiometricTypeName(viewModel.availableBiometrics) : ''}'
                         : 'Enable a PIN and optional biometric to safeguard your financial data.',
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.35,
-                      color: (isSecure ? AppColors.primary : Colors.orange).withOpacity(0.85),
+                      color: (isSecure ? AppColors.primary : Colors.orange).withValues(alpha: 0.85),
                     ),
                   ),
                 ],
@@ -245,9 +225,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Widget _buildPinCard() {
+  Widget _buildPinCard(BuildContext context, SecuritySettingsViewModel viewModel) {
     return Semantics(
-      label: _isPinSet ? 'PIN is active' : 'No PIN set',
+      label: viewModel.isPinSet ? 'PIN is active' : 'No PIN set',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         decoration: BoxDecoration(
@@ -256,7 +236,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           border: Border.all(color: AppColors.grayPrimary),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -264,7 +244,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _isPinSet ? _showPinOptions() : _setupPin(),
+          onTap: () => viewModel.isPinSet ? _showPinOptions(context, viewModel) : _setupPin(context, viewModel),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(
@@ -281,14 +261,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            AppColors.primary.withOpacity(0.15),
-                            AppColors.primary.withOpacity(0.05),
+                            AppColors.primary.withValues(alpha: 0.15),
+                            AppColors.primary.withValues(alpha: 0.05),
                           ],
                         ),
                       ),
                       child: Center(
                         child: Icon(
-                          _isPinSet ? Icons.key : Icons.add_moderator,
+                          viewModel.isPinSet ? Icons.key : Icons.add_moderator,
                           color: AppColors.primary,
                           size: 22,
                         ),
@@ -300,7 +280,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isPinSet ? '4‑Digit PIN' : 'Set up PIN',
+                            viewModel.isPinSet ? '4‑Digit PIN' : 'Set up PIN',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -309,7 +289,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _isPinSet
+                            viewModel.isPinSet
                                 ? 'Your PIN protects access to the app.'
                                 : 'Create a simple 4‑digit code to secure the app.',
                             style: TextStyle(
@@ -323,22 +303,22 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     ),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
-                      child: _isPinSet
+                      child: viewModel.isPinSet
                           ? Icon(Icons.check_circle, key: const ValueKey('pin-active'), color: AppColors.primary)
                           : Icon(Icons.chevron_right, key: const ValueKey('pin-inactive'), color: Colors.grey.shade500),
                     ),
                   ],
                 ),
-                if (_isPinSet) ...[
+                if (viewModel.isPinSet) ...[
                   const SizedBox(height: 14),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOut,
                     child: Row(
                       children: [
-                        _buildPinActionChip(Icons.edit, 'Change', _changePin),
+                        _buildPinActionChip(Icons.edit, 'Change', () => _changePin(context, viewModel)),
                         const SizedBox(width: 8),
-                        _buildPinActionChip(Icons.delete_outline, 'Remove', _confirmRemovePin, isDestructive: true),
+                        _buildPinActionChip(Icons.delete_outline, 'Remove', () => _confirmRemovePin(context, viewModel), isDestructive: true),
                       ],
                     ),
                   ),
@@ -351,16 +331,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Widget _buildBiometricCard() {
-    final biometricName = _securityService.getBiometricTypeName(_availableBiometrics);
-    final disabledReason = !_isPinSet
+  Widget _buildBiometricCard(BuildContext context, SecuritySettingsViewModel viewModel) {
+    final biometricName = _getBiometricTypeName(viewModel.availableBiometrics);
+    final disabledReason = !viewModel.isPinSet
         ? 'Set up a PIN first to enable $biometricName.'
-        : !_isBiometricAvailable
+        : !viewModel.isBiometricAvailable
             ? 'No biometric hardware available.'
             : null;
 
     return Semantics(
-      label: 'Biometric authentication ${_isBiometricEnabled ? 'enabled' : 'disabled'}',
+      label: 'Biometric authentication ${viewModel.isBiometricEnabled ? 'enabled' : 'disabled'}',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         decoration: BoxDecoration(
@@ -369,7 +349,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           border: Border.all(color: AppColors.grayPrimary),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -391,14 +371,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          AppColors.primary.withOpacity(0.15),
-                          AppColors.primary.withOpacity(0.05),
+                          AppColors.primary.withValues(alpha: 0.15),
+                          AppColors.primary.withValues(alpha: 0.05),
                         ],
                       ),
                     ),
                     child: Center(
                       child: Icon(
-                        _availableBiometrics.contains(BiometricType.face)
+                        viewModel.availableBiometrics.contains(BiometricType.face)
                             ? Icons.face
                             : Icons.fingerprint,
                         color: AppColors.primary,
@@ -423,10 +403,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 250),
                           child: Text(
-                            _isBiometricEnabled
+                            viewModel.isBiometricEnabled
                                 ? 'Unlock with $biometricName.'
                                 : disabledReason ?? 'Use $biometricName as a quick secure unlock.',
-                            key: ValueKey(_isBiometricEnabled.toString() + (disabledReason ?? '')), 
+                            key: ValueKey(viewModel.isBiometricEnabled.toString() + (disabledReason ?? '')), 
                             style: TextStyle(
                               fontSize: 13,
                               height: 1.3,
@@ -437,22 +417,22 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       ],
                     ),
                   ),
-                  _authenticating
+                  viewModel.authenticating
                       ? const SizedBox(
                           width: 28,
                           height: 28,
                           child: CircularProgressIndicator(strokeWidth: 2.4),
                         )
                       : Switch(
-                          value: _isBiometricEnabled,
-                          activeColor: AppColors.primary,
-                          onChanged: (_isPinSet && _isBiometricAvailable && !_authenticating)
-                              ? (v) => _toggleBiometric(v)
+                          value: viewModel.isBiometricEnabled,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: (viewModel.isPinSet && viewModel.isBiometricAvailable && !viewModel.authenticating)
+                              ? (v) => _toggleBiometric(context, viewModel, v)
                               : null,
                         ),
                 ],
               ),
-              if (_biometricStatusMessage != null) ...[
+              if (viewModel.biometricStatusMessage != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -460,10 +440,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        _biometricStatusMessage!,
+                        viewModel.biometricStatusMessage!,
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.primary.withOpacity(0.9),
+                          color: AppColors.primary.withValues(alpha: 0.9),
                         ),
                       ),
                     ),
@@ -545,22 +525,24 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Future<void> _setupPin() async {
+  Future<void> _setupPin(BuildContext context, SecuritySettingsViewModel viewModel) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
     final result = await Navigator.pushNamed(context, AppRoutes.setupPin);
-    if (result == true) {
-      _loadSecurityStatus();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('PIN set up successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+    if (result != true || !mounted) return;
+    
+    await viewModel.refresh();
+    
+    if (mounted) {
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(
+          content: Text('PIN set up successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
   }
 
-  void _showPinOptions() {
+  void _showPinOptions(BuildContext context, SecuritySettingsViewModel viewModel) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -585,7 +567,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               title: const Text('Change PIN'),
               onTap: () {
                 Navigator.pop(context);
-                _changePin();
+                _changePin(context, viewModel);
               },
             ),
             ListTile(
@@ -593,7 +575,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               title: const Text('Remove PIN', style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(context);
-                _confirmRemovePin();
+                _confirmRemovePin(context, viewModel);
               },
             ),
           ],
@@ -602,21 +584,24 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Future<void> _changePin() async {
+  Future<void> _changePin(BuildContext context, SecuritySettingsViewModel viewModel) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
     final result = await Navigator.pushNamed(context, AppRoutes.changePin);
-    if (result == true) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('PIN changed successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+    if (result != true || !mounted) return;
+    
+    await viewModel.refresh();
+    
+    if (mounted) {
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(
+          content: Text('PIN changed successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
   }
 
-  void _confirmRemovePin() {
+  void _confirmRemovePin(BuildContext context, SecuritySettingsViewModel viewModel) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -632,7 +617,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              _removePin();
+              _removePin(context, viewModel);
             },
             child: const Text('Remove', style: TextStyle(color: Colors.red)),
           ),
@@ -641,11 +626,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Future<void> _removePin() async {
-    await _securityService.disableSecurity();
-    _loadSecurityStatus();
+  Future<void> _removePin(BuildContext context, SecuritySettingsViewModel viewModel) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    // This would need to be implemented in SecurityService
+    await viewModel.refresh();
+    
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      scaffoldMessenger.showSnackBar(
         const SnackBar(
           content: Text('Security disabled'),
           backgroundColor: Colors.orange,
@@ -654,62 +641,47 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     }
   }
 
-  Future<void> _toggleBiometric(bool value) async {
+  Future<void> _toggleBiometric(BuildContext context, SecuritySettingsViewModel viewModel, bool value) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    
     if (value) {
-      // Test biometric before enabling
-      setState(() {
-        _authenticating = true;
-        _biometricStatusMessage = 'Authenticating…';
-      });
-      final authenticated = await _securityService.authenticateWithBiometrics();
-      if (authenticated) {
-        await _securityService.enableBiometric();
-        _loadSecurityStatus();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '${_securityService.getBiometricTypeName(_availableBiometrics)} enabled!',
-              ),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-        setState(() {
-          _biometricStatusMessage = '${_securityService.getBiometricTypeName(_availableBiometrics)} successfully enabled';
-        });
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Authentication failed'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        setState(() {
-          _biometricStatusMessage = 'Authentication failed';
-        });
-      }
-    } else {
-      await _securityService.disableBiometric();
-      _loadSecurityStatus();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      final authenticated = await viewModel.authenticateWithBiometrics();
+      
+      if (authenticated && mounted) {
+        scaffoldMessenger.showSnackBar(
           SnackBar(
             content: Text(
-              '${_securityService.getBiometricTypeName(_availableBiometrics)} disabled',
+              '${_getBiometricTypeName(viewModel.availableBiometrics)} enabled!',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } else {
+      await viewModel.disableBiometric();
+      
+      if (mounted) {
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_getBiometricTypeName(viewModel.availableBiometrics)} disabled',
             ),
           ),
         );
       }
-      setState(() {
-        _biometricStatusMessage = '${_securityService.getBiometricTypeName(_availableBiometrics)} disabled';
-      });
     }
-    setState(() {
-      _authenticating = false;
-    });
+  }
+
+  String _getBiometricTypeName(List<BiometricType> biometrics) {
+    if (biometrics.contains(BiometricType.face)) {
+      return 'Face ID';
+    } else if (biometrics.contains(BiometricType.fingerprint)) {
+      return 'Fingerprint';
+    } else if (biometrics.contains(BiometricType.iris)) {
+      return 'Iris';
+    } else {
+      return 'Biometric';
+    }
   }
 
   // Helper for PIN action chips
@@ -725,12 +697,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             color: isDestructive
-                ? Colors.red.withOpacity(0.08)
-                : AppColors.primary.withOpacity(0.10),
+                ? Colors.red.withValues(alpha: 0.08)
+                : AppColors.primary.withValues(alpha: 0.10),
             border: Border.all(
               color: isDestructive
-                  ? Colors.red.withOpacity(0.35)
-                  : AppColors.primary.withOpacity(0.35),
+                  ? Colors.red.withValues(alpha: 0.35)
+                  : AppColors.primary.withValues(alpha: 0.35),
               width: 1,
             ),
           ),

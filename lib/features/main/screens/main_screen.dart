@@ -30,6 +30,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   late PageController _pageController;
   final SecurityService _securityService = SecurityService();
   bool _isLocked = false;
+  bool _isShowingUnlockScreen = false;
+  
+  // Cache ViewModels to prevent recreation on every build
+  late final HomeViewModel _homeViewModel;
+  late final TransactionsViewModel _transactionsViewModel;
+  late final BudgetViewModel _budgetViewModel;
+  bool _viewModelsInitialized = false;
 
   @override
   void initState() {
@@ -37,6 +44,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _currentIndex = widget.initialIndex;
     _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addObserver(this);
+    
+    // Initialize ViewModels once
+    _homeViewModel = HomeViewModel();
+    _transactionsViewModel = TransactionsViewModel();
+    _budgetViewModel = BudgetViewModel();
+    _viewModelsInitialized = true;
+    
+    // Initialize data after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _homeViewModel.initialize();
+      _transactionsViewModel.initialize();
+      _budgetViewModel.initialize();
+    });
+    
     _checkSecurityOnStart();
   }
 
@@ -45,19 +66,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     
     // Lock app when it goes to background
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      if (_securityService.isSecurityEnabled()) {
-        setState(() {
-          _isLocked = true;
-        });
-      }
+    if (state == AppLifecycleState.paused) {
+      _checkAndLock();
     }
     
     // Show unlock screen when app resumes
     if (state == AppLifecycleState.resumed) {
-      if (_isLocked && _securityService.isSecurityEnabled()) {
-        _showUnlockScreen();
-      }
+      _checkAndShowUnlock();
+    }
+  }
+
+  Future<void> _checkAndLock() async {
+    if (await _securityService.isSecurityEnabled() && !_securityService.isSecurityPaused) {
+      _isLocked = true;
+    }
+  }
+
+  Future<void> _checkAndShowUnlock() async {
+    if (_isLocked && await _securityService.isSecurityEnabled() && !_isShowingUnlockScreen) {
+      _showUnlockScreen();
     }
   }
 
@@ -65,12 +92,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // Small delay to let the screen build first
     await Future.delayed(const Duration(milliseconds: 300));
     
-    if (_securityService.isSecurityEnabled() && mounted) {
+    if (await _securityService.isSecurityEnabled() && mounted && !_isShowingUnlockScreen) {
       _showUnlockScreen();
     }
   }
 
   Future<void> _showUnlockScreen() async {
+    if (_isShowingUnlockScreen) return; // Prevent multiple unlock screens
+    
+    _isShowingUnlockScreen = true;
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -78,11 +108,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         fullscreenDialog: true,
       ),
     );
+    _isShowingUnlockScreen = false;
     
     if (result == true) {
       setState(() {
         _isLocked = false;
       });
+    } else {
+      // If unlock was not successful, try again
+      if (await _securityService.isSecurityEnabled() && mounted) {
+        _showUnlockScreen();
+      }
     }
   }
 
@@ -104,10 +140,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Add button - navigate to add transaction
       Navigator.pushNamed(context, AppRoutes.addTransaction).then((_) {
         // Refresh the current page after adding transaction
-        if (_currentIndex == 0) {
-          context.read<HomeViewModel>().refresh();
-        } else if (_currentIndex == 1) {
-          context.read<TransactionsViewModel>().refresh();
+        // Use cached ViewModels instead of context.read
+        if (_currentIndex == 0 && _viewModelsInitialized) {
+          _homeViewModel.refresh();
+        } else if (_currentIndex == 1 && _viewModelsInitialized) {
+          _transactionsViewModel.refresh();
         }
       });
     } else {
@@ -124,33 +161,35 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: _onPageChanged,
-        physics: const NeverScrollableScrollPhysics(), // Disable swipe
-        children: [
-          // Home Tab
-          ChangeNotifierProvider(
-            create: (_) => HomeViewModel(),
-            child: const HomeScreen(showBottomNav: false),
-          ),
-          
-          // Transactions Tab
-          ChangeNotifierProvider(
-            create: (_) => TransactionsViewModel(),
-            child: const TransactionsScreen(showBottomNav: false),
-          ),
-          
-          // Budget Tab
-          ChangeNotifierProvider(
-            create: (_) => BudgetViewModel(),
-            child: const BudgetListScreen(),
-          ),
-          
-          // Settings Tab
-          const SettingsScreen(),
-        ],
-      ),
+      body: _viewModelsInitialized
+          ? PageView(
+              controller: _pageController,
+              onPageChanged: _onPageChanged,
+              physics: const NeverScrollableScrollPhysics(), // Disable swipe
+              children: [
+                // Home Tab
+                ChangeNotifierProvider.value(
+                  value: _homeViewModel,
+                  child: const HomeScreen(showBottomNav: false),
+                ),
+                
+                // Transactions Tab
+                ChangeNotifierProvider.value(
+                  value: _transactionsViewModel,
+                  child: const TransactionsScreen(showBottomNav: false),
+                ),
+                
+                // Budget Tab
+                ChangeNotifierProvider.value(
+                  value: _budgetViewModel,
+                  child: const BudgetListScreen(),
+                ),
+                
+                // Settings Tab
+                const SettingsScreen(),
+              ],
+            )
+          : const Center(child: CircularProgressIndicator()),
       bottomNavigationBar: _buildBottomNavigation(),
     );
   }
@@ -161,7 +200,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -231,7 +270,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withOpacity(0.3),
+              color: AppColors.primary.withValues(alpha: 0.3),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
