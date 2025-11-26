@@ -177,7 +177,7 @@ String generateHTML(Map<String, FileCoverage> files, int totalLines, int totalHi
   buffer.writeln('<div class="stat"><div class="stat-value">${coveragePercent.toStringAsFixed(2)}%</div><div class="stat-label">Coverage</div></div>');
   buffer.writeln('</div>');
   buffer.writeln('<div class="coverage-bar">');
-  buffer.writeln('<div class="coverage-fill" style="width: ${coveragePercent}%">${coveragePercent.toStringAsFixed(2)}%</div>');
+  buffer.writeln('<div class="coverage-fill" style="width: $coveragePercent%">${coveragePercent.toStringAsFixed(2)}%</div>');
   buffer.writeln('</div>');
   buffer.writeln('</div>');
 
